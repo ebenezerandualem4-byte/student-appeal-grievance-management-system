@@ -3,16 +3,935 @@ info:
   title: Student Appeal & Grievance Management System API
   version: 1.0.0
   description: >
-    REST API for Debre Berhan University (College of Computing) Student Appeal
-    and Grievance Management System.
+    Official API contract for Debre Berhan University (College of Computing, Group 1)
+    Student Appeal & Grievance Management System. Aligned with SRS (FR-01 to FR-36),
+    SDD (10 Components, 12 Entities), and docs/architecture.md.
 servers:
   - url: http://localhost:5000/api/v1
     description: Local Development Server
+  - url: https://your-backend-url.onrender.com/api/v1
+    description: Shared Team / Staging Server (update after deploy)
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Users
+  - name: MasterData
+  - name: Cases
+  - name: Documents
+  - name: Investigations
+  - name: Decisions
+  - name: CourtReferrals
+  - name: Notifications
+  - name: Reports
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: accessToken
+      description: HTTP-only JWT cookie set on /auth/login or /auth/register
+
+  schemas:
+    RoleName:
+      type: string
+      enum:
+        - STUDENT
+        - INITIAL_APPEAL_COMMITTEE
+        - DEPARTMENT
+        - COLLEGE
+        - ACADEMIC_VICE_PRESIDENT
+        - PRESIDENT
+        - SYSTEM_ADMIN
+
+    AccountStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE, SUSPENDED]
+
+    CaseStatus:
+      type: string
+      enum:
+        - SUBMITTED
+        - UNDER_INVESTIGATION
+        - FORWARDED_TO_DEPARTMENT
+        - DEPARTMENT_REVIEW
+        - ESCALATED_TO_COLLEGE
+        - COLLEGE_REVIEW
+        - ESCALATED_TO_AVP
+        - AVP_REVIEW
+        - ESCALATED_TO_PRESIDENT
+        - PRESIDENT_REVIEW
+        - REFERRED_TO_COURT
+        - COURT_OUTCOME_RECORDED
+        - RESOLVED_CLOSED
+
+    AuthorityLevel:
+      type: string
+      enum:
+        - INITIAL_APPEAL_COMMITTEE
+        - DEPARTMENT
+        - COLLEGE
+        - ACADEMIC_VICE_PRESIDENT
+        - PRESIDENT
+        - COURT
+        - CLOSED
+
+    DecisionOutcome:
+      type: string
+      enum: [RESOLVED, UNRESOLVED_ESCALATE, REFER_TO_COURT]
+
+    DocumentType:
+      type: string
+      enum: [EVIDENCE, INVESTIGATION_REPORT]
+
+    PaginationMeta:
+      type: object
+      required: [page, limit, totalItems, totalPages]
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 10
+        totalItems:
+          type: integer
+          example: 42
+        totalPages:
+          type: integer
+          example: 5
+
+    ErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+          example: departmentId
+        message:
+          type: string
+          example: Department is required
+
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Invalid request payload
+            details:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorDetail'
+
+    UserSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        studentIdNumber:
+          type: string
+          nullable: true
+          example: '1601522'
+        fullName:
+          type: string
+          example: Altaseb Chernet
+        email:
+          type: string
+          format: email
+          example: altaseb.chernet@dbu.edu.et
+        role:
+          $ref: '#/components/schemas/RoleName'
+        departmentId:
+          type: string
+          nullable: true
+        accountStatus:
+          $ref: '#/components/schemas/AccountStatus'
+
+    CaseSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        caseNumber:
+          type: string
+          example: DBU-COC-2026-0001
+        title:
+          type: string
+          example: Unfair final exam grading in Software Engineering
+        description:
+          type: string
+        currentStatus:
+          $ref: '#/components/schemas/CaseStatus'
+        currentLevel:
+          $ref: '#/components/schemas/AuthorityLevel'
+        departmentId:
+          type: string
+        categoryId:
+          type: string
+        submissionDate:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    DocumentItem:
+      type: object
+      properties:
+        id:
+          type: string
+        caseId:
+          type: string
+        documentType:
+          $ref: '#/components/schemas/DocumentType'
+        fileName:
+          type: string
+          example: grade-sheet.pdf
+        mimeType:
+          type: string
+          example: application/pdf
+        fileSizeBytes:
+          type: integer
+          example: 245120
+        uploadDate:
+          type: string
+          format: date-time
+
+    InvestigationReportItem:
+      type: object
+      properties:
+        id:
+          type: string
+        caseId:
+          type: string
+        preparedById:
+          type: string
+        summary:
+          type: string
+        findings:
+          type: string
+        reportDate:
+          type: string
+          format: date-time
+
+    DecisionItem:
+      type: object
+      properties:
+        id:
+          type: string
+        caseId:
+          type: string
+        authorityLevel:
+          $ref: '#/components/schemas/AuthorityLevel'
+        outcome:
+          $ref: '#/components/schemas/DecisionOutcome'
+        description:
+          type: string
+        recommendation:
+          type: string
+          nullable: true
+        decisionDate:
+          type: string
+          format: date-time
+
+    CaseHistoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+        activityDescription:
+          type: string
+        previousStatus:
+          $ref: '#/components/schemas/CaseStatus'
+          nullable: true
+        newStatus:
+          $ref: '#/components/schemas/CaseStatus'
+        activityDate:
+          type: string
+          format: date-time
+
+    NotificationItem:
+      type: object
+      properties:
+        id:
+          type: string
+        caseId:
+          type: string
+          nullable: true
+        title:
+          type: string
+        message:
+          type: string
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+  responses:
+    BadRequest:
+      description: Validation or state transition error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing or invalid authentication cookie
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Insufficient role or scope permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
 paths:
   /health:
     get:
-      summary: Health check
+      summary: Service health check
       tags: [Health]
       responses:
         '200':
-          description: Service is healthy
+          description: Backend is running
+
+  /auth/register:
+    post:
+      summary: Student self-registration (FR-01)
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentIdNumber, fullName, email, departmentId, password]
+              properties:
+                studentIdNumber:
+                  type: string
+                  example: '1601522'
+                fullName:
+                  type: string
+                  example: Altaseb Chernet
+                email:
+                  type: string
+                  format: email
+                  example: altaseb.chernet@dbu.edu.et
+                departmentId:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
+      responses:
+        '201':
+          description: Student registered and cookies set
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/login:
+    post:
+      summary: Authenticate user and set HTTP-only JWT cookies (FR-02)
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: altaseb.chernet@dbu.edu.et
+                password:
+                  type: string
+                  example: StrongPass@123
+      responses:
+        '200':
+          description: Authenticated successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      summary: Clear authentication cookies (FR-03)
+      tags: [Auth]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Logged out
+
+  /auth/refresh:
+    post:
+      summary: Rotate accessToken using refreshToken cookie
+      tags: [Auth]
+      responses:
+        '200':
+          description: Token refreshed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      summary: Get currently authenticated user
+      tags: [Auth]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/UserSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users/profile:
+    get:
+      summary: View own profile (FR-04)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: User profile
+    patch:
+      summary: Update permitted profile fields (FR-04)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                departmentId:
+                  type: string
+      responses:
+        '200':
+          description: Profile updated
+
+  /admin/users:
+    get:
+      summary: List all users (SYSTEM_ADMIN, FR-32)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: role
+          schema:
+            $ref: '#/components/schemas/RoleName'
+      responses:
+        '200':
+          description: Paginated list of users
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      summary: Create staff/authority user account (SYSTEM_ADMIN, FR-32, FR-33)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password, role]
+              properties:
+                fullName:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                role:
+                  $ref: '#/components/schemas/RoleName'
+                departmentId:
+                  type: string
+                  nullable: true
+      responses:
+        '201':
+          description: Staff account created
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users/{id}/role:
+    patch:
+      summary: Assign or change user role (SYSTEM_ADMIN, FR-33)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  $ref: '#/components/schemas/RoleName'
+                departmentId:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: Role updated
+
+  /admin/users/{id}/status:
+    patch:
+      summary: Update user account status (SYSTEM_ADMIN, FR-32)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accountStatus]
+              properties:
+                accountStatus:
+                  $ref: '#/components/schemas/AccountStatus'
+      responses:
+        '200':
+          description: Account status updated
+
+  /departments:
+    get:
+      summary: List College of Computing departments (FR-05)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: List of departments
+
+  /admin/departments:
+    post:
+      summary: Create a department (SYSTEM_ADMIN, FR-34)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, code]
+              properties:
+                name:
+                  type: string
+                  example: Software Engineering
+                code:
+                  type: string
+                  example: SE
+                description:
+                  type: string
+      responses:
+        '201':
+          description: Department created
+
+  /categories:
+    get:
+      summary: List 10 grievance categories (FR-06, SRS 2.3)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: List of grievance categories
+
+  /cases:
+    post:
+      summary: Submit a new appeal or grievance (STUDENT, FR-07, FR-09)
+      tags: [Cases]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [departmentId, categoryId, title, description]
+              properties:
+                departmentId:
+                  type: string
+                categoryId:
+                  type: string
+                title:
+                  type: string
+                  minLength: 5
+                description:
+                  type: string
+                  minLength: 20
+      responses:
+        '201':
+          description: Case created with unique caseNumber
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    get:
+      summary: List cases scoped to current user role & department (FR-28)
+      tags: [Cases]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/CaseStatus'
+      responses:
+        '200':
+          description: Paginated list of cases
+
+  /cases/{id}:
+    get:
+      summary: Get full case details, documents, reports, and decisions (FR-28, NFR-04)
+      tags: [Cases]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Case details
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cases/{id}/history:
+    get:
+      summary: Get immutable audit trail for a case (FR-29, NFR-14)
+      tags: [Cases]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Ordered list of CaseHistory items
+
+  /cases/{id}/documents:
+    post:
+      summary: Upload supporting evidence or investigation report (FR-08, FR-36)
+      tags: [Documents]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                documentType:
+                  $ref: '#/components/schemas/DocumentType'
+      responses:
+        '201':
+          description: File uploaded to private Supabase Storage
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /documents/{docId}/download:
+    get:
+      summary: Generate short-lived (60s) signed download URL (SDD 5.7, NFR-04)
+      tags: [Documents]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: docId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Signed URL returned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      signedUrl:
+                        type: string
+                        format: uri
+                      expiresInSeconds:
+                        type: integer
+                        example: 60
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /cases/{id}/investigation-reports:
+    post:
+      summary: Record investigation findings and prepare report (IAC, FR-11..FR-13)
+      tags: [Investigations]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [summary, findings]
+              properties:
+                summary:
+                  type: string
+                findings:
+                  type: string
+      responses:
+        '201':
+          description: Investigation report saved
+
+  /cases/{id}/forward-to-department:
+    post:
+      summary: Forward investigation report and case to Department (IAC, FR-14, BR-05)
+      tags: [Investigations]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Case forwarded to Department
+
+  /cases/{id}/decisions:
+    post:
+      summary: Record authority decision and explanation (FR-15..FR-25, BR-08)
+      tags: [Decisions]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome, description]
+              properties:
+                outcome:
+                  $ref: '#/components/schemas/DecisionOutcome'
+                description:
+                  type: string
+                recommendation:
+                  type: string
+      responses:
+        '201':
+          description: Decision recorded
+
+  /cases/{id}/escalate:
+    post:
+      summary: Escalate unresolved case to next authority (FR-17, FR-20, FR-23, BR-07)
+      tags: [Decisions]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Case escalated to next level
+
+  /cases/{id}/close:
+    post:
+      summary: Close a resolved case (FR-31, BR-10)
+      tags: [Decisions]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Case closed
+
+  /cases/{id}/court-referral:
+    post:
+      summary: Record referral to external Court (PRESIDENT, FR-26, BR-10)
+      tags: [CourtReferrals]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [referralDetails]
+              properties:
+                referralDetails:
+                  type: string
+      responses:
+        '201':
+          description: Court referral recorded
+
+  /cases/{id}/court-outcome:
+    patch:
+      summary: Record available Court outcome (PRESIDENT / SYSTEM_ADMIN, FR-27)
+      tags: [CourtReferrals]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courtOutcome]
+              properties:
+                courtOutcome:
+                  type: string
+      responses:
+        '200':
+          description: Court outcome recorded
+
+  /notifications:
+    get:
+      summary: Get current user's notifications (FR-10, FR-30)
+      tags: [Notifications]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Paginated notifications list
+
+  /notifications/{id}/read:
+    patch:
+      summary: Mark a notification as read
+      tags: [Notifications]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Notification marked as read
+
+  /reports/summary:
+    get:
+      summary: Get case summary counts by status, department, and category (FR-35)
+      tags: [Reports]
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Summary metrics
+
+  /reports/export:
+    get:
+      summary: Export case report as JSON or CSV (SYSTEM_ADMIN, FR-35)
+      tags: [Reports]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: query
+          name: format
+          schema:
+            type: string
+            enum: [json, csv]
+            default: csv
+      responses:
+        '200':
+          description: Exported report data
