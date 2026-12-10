@@ -28,9 +28,10 @@ The SRS and SDD define a strong component-based logical design (10 components, 1
 - **Fix SDD `Case` Primary Key Typo:** SDD Section 5.3 lists `CaseID (Primary Key)` twice; normalize to a single UUID/CUID `id` primary key plus a human-readable unique `caseNumber` (e.g., `DBU-COC-2026-0001`, satisfying FR-09 & BR-04).
 - **Add Missing Student ID Field:** SDD Section 6.3.2 (Student Registration) requires *Student identification information*, which is missing from the `User` entity in SDD 5.3. Add `studentIdNumber String? @unique` to `User`.
 - **Use Strict PostgreSQL Enums:** Replace free-text `string` fields for `RoleName`, `AccountStatus`, `CurrentStatus`, and `DecisionOutcome` with Prisma/PostgreSQL `enum`s to enforce **NFR-05 (Data Integrity)** at the database level.
-- **Add `title` and `currentLevel` to `Case`:**
+- **Add `title` and `currentLevel` to `Case`, and separate `CaseStage` from `AuthorityLevel`:**
   - `title` (`String`) gives dashboards and notifications a concise summary alongside `description`.
-  - `currentLevel` (`AuthorityLevel` enum: `INITIAL_APPEAL_COMMITTEE`, `DEPARTMENT`, `COLLEGE`, `ACADEMIC_VICE_PRESIDENT`, `PRESIDENT`, `COURT`, `CLOSED`) enables fast, indexed queries for each authority's "Assigned Cases" queue (SDD 6.3.6).
+  - `currentLevel` (`CaseStage` enum: `INITIAL_APPEAL_COMMITTEE`, `DEPARTMENT`, `COLLEGE`, `ACADEMIC_VICE_PRESIDENT`, `PRESIDENT`, `COURT`, `CLOSED`) enables fast, indexed queries for each stage's "Assigned Cases" queue (SDD 6.3.6).
+  - `AuthorityLevel` (`DEPARTMENT`, `COLLEGE`, `ACADEMIC_VICE_PRESIDENT`, `PRESIDENT`) is narrowed to internal formal decision-making and escalation authorities only.
 - **Unify Document Categorization:** SDD 5.7 stores both student supporting evidence and committee investigation reports in `Document`. Add `documentType` (`EVIDENCE` | `INVESTIGATION_REPORT`), `mimeType`, `fileSizeBytes`, and `storagePath` (Supabase Storage key) so access control and validation (FR-36) are explicit.
 - **Map `CourtReferral` 1-to-1 with `Case`:** Per SDD 5.4 ("One case can have a Court referral record when applicable"), enforce `@unique` on `CourtReferral.caseId`.
 
@@ -48,21 +49,21 @@ The SRS and SDD define a strong component-based logical design (10 components, 1
 - Enforce valid status transitions in a dedicated `CaseWorkflowEngine` service in Express so no authority can skip levels or modify closed cases:
   ```text
   SUBMITTED
-    └─► UNDER_INVESTIGATION (Initial Appeal Committee)
-          └─► FORWARDED_TO_DEPARTMENT
-                └─► DEPARTMENT_REVIEW
-                      ├─► RESOLVED_CLOSED
+    └─► UNDER_INVESTIGATION (Initial Appeal Committee — investigates & forwards; no formal decision/closure authority)
+          └─► FORWARDED_TO_DEPARTMENT (Workflow activity logged in CaseHistory, not a formal CaseEscalation)
+                └─► DEPARTMENT_REVIEW (First formal decision-making authority)
+                      ├─► RESOLVED_CLOSED (CaseStage.CLOSED, sets closedAt)
                       └─► ESCALATED_TO_COLLEGE
                             └─► COLLEGE_REVIEW
-                                  ├─► RESOLVED_CLOSED
+                                  ├─► RESOLVED_CLOSED (CaseStage.CLOSED, sets closedAt)
                                   └─► ESCALATED_TO_AVP
                                         └─► AVP_REVIEW
-                                              ├─► RESOLVED_CLOSED
+                                              ├─► RESOLVED_CLOSED (CaseStage.CLOSED, sets closedAt)
                                               └─► ESCALATED_TO_PRESIDENT
                                                     └─► PRESIDENT_REVIEW
-                                                          ├─► RESOLVED_CLOSED
-                                                          └─► REFERRED_TO_COURT
-                                                                └─► COURT_OUTCOME_RECORDED (CLOSED)
+                                                          ├─► RESOLVED_CLOSED (CaseStage.CLOSED, sets closedAt)
+                                                          └─► REFERRED_TO_COURT (CaseStage.COURT — external Court, not an internal role)
+                                                                └─► COURT_OUTCOME_RECORDED (remains at CaseStage.COURT until explicit closure sets CaseStage.CLOSED & closedAt)
   ```
 - Every transition runs inside `prisma.$transaction(...)` to atomically: (1) update `Case.currentStatus` & `Case.currentLevel`, (2) insert an immutable `CaseHistory` audit record (NFR-14), and (3) create `Notification` records (FR-30).
 
@@ -174,7 +175,7 @@ enum CaseStatus {
   RESOLVED_CLOSED
 }
 
-enum AuthorityLevel {
+enum CaseStage {
   INITIAL_APPEAL_COMMITTEE
   DEPARTMENT
   COLLEGE
@@ -182,6 +183,13 @@ enum AuthorityLevel {
   PRESIDENT
   COURT
   CLOSED
+}
+
+enum AuthorityLevel {
+  DEPARTMENT
+  COLLEGE
+  ACADEMIC_VICE_PRESIDENT
+  PRESIDENT
 }
 
 enum DocumentType {
@@ -205,7 +213,6 @@ model Role {
 model Department {
   id          String  @id @default(cuid())
   name        String  @unique
-  code        String  @unique // e.g., "SE", "CS", "IT", "IS"
   description String?
   users       User[]
   cases       Case[]
@@ -219,9 +226,9 @@ model User {
   passwordHash    String
   accountStatus   AccountStatus @default(ACTIVE)
   roleId          String
-  role            Role          @relation(fields: [roleId], references: [id])
+  role            Role          @relation(fields: [roleId], references: [id], onDelete: Restrict)
   departmentId    String?
-  department      Department?   @relation(fields: [departmentId], references: [id])
+  department      Department?   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -247,22 +254,22 @@ model GrievanceCategory {
 }
 
 model Case {
-  id             String         @id @default(cuid())
-  caseNumber     String         @unique // e.g., DBU-COC-2026-0001
+  id             String     @id @default(cuid())
+  caseNumber     String     @unique // e.g., DBU-COC-2026-0001
   title          String
   description    String
-  currentStatus  CaseStatus     @default(SUBMITTED)
-  currentLevel   AuthorityLevel @default(INITIAL_APPEAL_COMMITTEE)
-  submissionDate DateTime       @default(now())
+  currentStatus  CaseStatus @default(SUBMITTED)
+  currentLevel   CaseStage  @default(INITIAL_APPEAL_COMMITTEE)
+  submissionDate DateTime   @default(now())
   closedAt       DateTime?
-  updatedAt      DateTime       @updatedAt
+  updatedAt      DateTime   @updatedAt
 
   studentId    String
-  student      User              @relation("StudentCases", fields: [studentId], references: [id])
+  student      User              @relation("StudentCases", fields: [studentId], references: [id], onDelete: Restrict)
   departmentId String
-  department   Department        @relation(fields: [departmentId], references: [id])
+  department   Department        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   categoryId   String
-  category     GrievanceCategory @relation(fields: [categoryId], references: [id])
+  category     GrievanceCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   documents            Document[]
   investigationReports InvestigationReport[]
@@ -272,17 +279,19 @@ model Case {
   histories            CaseHistory[]
   courtReferral        CourtReferral?
 
-  @@index([studentId])
+  @@index([studentId, submissionDate])
   @@index([departmentId, currentLevel])
+  @@index([currentLevel, submissionDate])
   @@index([currentStatus])
+  @@index([categoryId])
 }
 
 model Document {
   id            String       @id @default(cuid())
   caseId        String
-  case          Case         @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case          Case         @relation(fields: [caseId], references: [id], onDelete: Restrict)
   uploadedById  String
-  uploadedBy    User         @relation(fields: [uploadedById], references: [id])
+  uploadedBy    User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
   documentType  DocumentType @default(EVIDENCE)
   fileName      String
   mimeType      String
@@ -291,27 +300,29 @@ model Document {
   uploadDate    DateTime     @default(now())
 
   @@index([caseId])
+  @@index([uploadedById])
 }
 
 model InvestigationReport {
   id           String   @id @default(cuid())
   caseId       String
-  case         Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case         Case     @relation(fields: [caseId], references: [id], onDelete: Restrict)
   preparedById String
-  preparedBy   User     @relation(fields: [preparedById], references: [id])
+  preparedBy   User     @relation(fields: [preparedById], references: [id], onDelete: Restrict)
   findings     String
   summary      String
   reportDate   DateTime @default(now())
 
   @@index([caseId])
+  @@index([preparedById])
 }
 
 model Decision {
   id             String          @id @default(cuid())
   caseId         String
-  case           Case            @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case           Case            @relation(fields: [caseId], references: [id], onDelete: Restrict)
   authorityId    String
-  authority      User            @relation(fields: [authorityId], references: [id])
+  authority      User            @relation(fields: [authorityId], references: [id], onDelete: Restrict)
   authorityLevel AuthorityLevel
   outcome        DecisionOutcome
   description    String
@@ -319,22 +330,26 @@ model Decision {
   decisionDate   DateTime        @default(now())
 
   @@index([caseId])
+  @@index([authorityId])
 }
 
 model CaseEscalation {
   id              String         @id @default(cuid())
   caseId          String
-  case            Case           @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case            Case           @relation(fields: [caseId], references: [id], onDelete: Restrict)
   fromAuthorityId String
-  fromAuthority   User           @relation("EscalationFrom", fields: [fromAuthorityId], references: [id])
+  fromAuthority   User           @relation("EscalationFrom", fields: [fromAuthorityId], references: [id], onDelete: Restrict)
   toAuthorityId   String?
-  toAuthority     User?          @relation("EscalationTo", fields: [toAuthorityId], references: [id])
+  toAuthority     User?          @relation("EscalationTo", fields: [toAuthorityId], references: [id], onDelete: Restrict)
   fromLevel       AuthorityLevel
   toLevel         AuthorityLevel
   reason          String
   escalationDate  DateTime       @default(now())
 
   @@index([caseId])
+  @@index([toLevel, escalationDate])
+  @@index([fromAuthorityId])
+  @@index([toAuthorityId])
 }
 
 model Notification {
@@ -342,39 +357,44 @@ model Notification {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   caseId    String?
-  case      Case?    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case      Case?    @relation(fields: [caseId], references: [id], onDelete: SetNull)
   title     String
   message   String
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
 
   @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([caseId])
 }
 
 model CaseHistory {
   id                  String      @id @default(cuid())
   caseId              String
-  case                Case        @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case                Case        @relation(fields: [caseId], references: [id], onDelete: Restrict)
   userId              String
-  user                User        @relation(fields: [userId], references: [id])
+  user                User        @relation(fields: [userId], references: [id], onDelete: Restrict)
   activityDescription String
   previousStatus      CaseStatus?
   newStatus           CaseStatus
   activityDate        DateTime    @default(now())
 
   @@index([caseId, activityDate])
+  @@index([userId])
 }
 
 model CourtReferral {
   id              String    @id @default(cuid())
   caseId          String    @unique
-  case            Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case            Case      @relation(fields: [caseId], references: [id], onDelete: Restrict)
   referredById    String
-  referredBy      User      @relation(fields: [referredById], references: [id])
+  referredBy      User      @relation(fields: [referredById], references: [id], onDelete: Restrict)
   referralDate    DateTime  @default(now())
   referralDetails String
   courtOutcome    String?
   outcomeDate     DateTime?
+
+  @@index([referredById])
 }
 ```
 
@@ -400,7 +420,7 @@ student-appeal-grievance-management-system/
 │   └── shared/                        # Shared across Next.js & Express
 │       ├── package.json
 │       └── src/
-│           ├── enums.ts               # RoleName, CaseStatus, AuthorityLevel
+│           ├── enums.ts               # RoleName, CaseStatus, CaseStage, AuthorityLevel
 │           ├── schemas/               # Zod schemas (auth, case, decision, investigation)
 │           └── constants/             # Allowed MIME types, workflow transition map
 ├── apps/
