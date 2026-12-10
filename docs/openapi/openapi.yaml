@@ -66,7 +66,7 @@ components:
         - COURT_OUTCOME_RECORDED
         - RESOLVED_CLOSED
 
-    AuthorityLevel:
+    CaseStage:
       type: string
       enum:
         - INITIAL_APPEAL_COMMITTEE
@@ -76,6 +76,14 @@ components:
         - PRESIDENT
         - COURT
         - CLOSED
+
+    AuthorityLevel:
+      type: string
+      enum:
+        - DEPARTMENT
+        - COLLEGE
+        - ACADEMIC_VICE_PRESIDENT
+        - PRESIDENT
 
     DecisionOutcome:
       type: string
@@ -174,7 +182,7 @@ components:
         currentStatus:
           $ref: '#/components/schemas/CaseStatus'
         currentLevel:
-          $ref: '#/components/schemas/AuthorityLevel'
+          $ref: '#/components/schemas/CaseStage'
         departmentId:
           type: string
         categoryId:
@@ -564,14 +572,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name, code]
+              required: [name]
               properties:
                 name:
                   type: string
                   example: Software Engineering
-                code:
-                  type: string
-                  example: SE
                 description:
                   type: string
       responses:
@@ -756,6 +761,9 @@ paths:
   /cases/{id}/forward-to-department:
     post:
       summary: Forward investigation report and case to Department (IAC, FR-14, BR-05)
+      description: >
+        Workflow activity performed by INITIAL_APPEAL_COMMITTEE after investigation.
+        Logs to CaseHistory and moves the case to Department; does not create a formal CaseEscalation.
       tags: [Investigations]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -769,7 +777,10 @@ paths:
 
   /cases/{id}/decisions:
     post:
-      summary: Record authority decision and explanation (FR-15..FR-25, BR-08)
+      summary: Record formal authority decision and explanation (DEPARTMENT, COLLEGE, AVP, PRESIDENT; FR-15..FR-25, BR-08)
+      description: >
+        Records a formal decision at an internal AuthorityLevel.
+        DEPARTMENT is the first formal decision-making authority; INITIAL_APPEAL_COMMITTEE does not have formal decision authority.
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -797,7 +808,7 @@ paths:
 
   /cases/{id}/escalate:
     post:
-      summary: Escalate unresolved case to next authority (FR-17, FR-20, FR-23, BR-07)
+      summary: Escalate unresolved case to next internal authority (DEPARTMENT -> COLLEGE -> AVP -> PRESIDENT; FR-17, FR-20, FR-23, BR-07)
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -821,7 +832,10 @@ paths:
 
   /cases/{id}/close:
     post:
-      summary: Close a resolved case (FR-31, BR-10)
+      summary: Explicitly close a case (sets stage to CLOSED and populates closedAt; FR-31, BR-10)
+      description: >
+        Explicitly closes a case by setting currentLevel to CaseStage.CLOSED and populating closedAt.
+        Allowed for formal decision-making authorities (DEPARTMENT, COLLEGE, AVP, PRESIDENT); INITIAL_APPEAL_COMMITTEE cannot close cases.
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -836,6 +850,8 @@ paths:
   /cases/{id}/court-referral:
     post:
       summary: Record referral to external Court (PRESIDENT, FR-26, BR-10)
+      description: >
+        Refers a case to the external Court (Court is an external authority, not an internal user role) and sets currentLevel to CaseStage.COURT.
       tags: [CourtReferrals]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -859,7 +875,10 @@ paths:
 
   /cases/{id}/court-outcome:
     patch:
-      summary: Record available Court outcome (PRESIDENT / SYSTEM_ADMIN, FR-27)
+      summary: Record available external Court outcome (PRESIDENT / SYSTEM_ADMIN, FR-27)
+      description: >
+        Records the court outcome and sets currentStatus to COURT_OUTCOME_RECORDED.
+        Does not automatically close the case; the case may remain at CaseStage.COURT until an explicit closure action sets CaseStage.CLOSED and populates closedAt.
       tags: [CourtReferrals]
       security: [{ cookieAuth: [] }]
       parameters:

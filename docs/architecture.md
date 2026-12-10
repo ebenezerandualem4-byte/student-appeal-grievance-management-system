@@ -50,6 +50,7 @@ The team has **officially approved a decoupled two-service architecture**:
   * Hosted on **Supabase PostgreSQL**.
   * All database access goes **only** through `backend/src/config/prisma.ts` (`PrismaClient`).
   * `DATABASE_URL` (Supabase PgBouncer pooler, port `6543`) and `DIRECT_URL` (direct connection, port `5432` for `prisma migrate`) exist **only** in `backend/.env` and backend CI/CD secrets—never in `frontend/`.
+  * **Record Retention & Workflow Boundaries:** Historical case records (`Document`, `InvestigationReport`, `Decision`, `CaseEscalation`, `CaseHistory`, `CourtReferral`) are protected with `onDelete: Restrict`. `Case.currentLevel` uses `CaseStage` (`INITIAL_APPEAL_COMMITTEE` through `COURT` and `CLOSED`), while `AuthorityLevel` is restricted to internal formal decision/escalation authorities (`DEPARTMENT`, `COLLEGE`, `ACADEMIC_VICE_PRESIDENT`, `PRESIDENT`). Court is an external authority (not an internal role), IAC forwarding is a workflow activity rather than a formal escalation, and recording a court outcome (`COURT_OUTCOME_RECORDED`) does not automatically close a case—only explicit closure sets `CaseStage.CLOSED` and populates `closedAt`.
 * **Private Supabase Storage Bucket:**
   * All student evidence and committee investigation reports are stored in a **private** Supabase Storage bucket (`case-documents`).
   * `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are **server-side only** (`backend/`).
