@@ -40,7 +40,7 @@ enum CaseStatus {
   RESOLVED_CLOSED
 }
 
-enum AuthorityLevel {
+enum CaseStage {
   INITIAL_APPEAL_COMMITTEE
   DEPARTMENT
   COLLEGE
@@ -48,6 +48,13 @@ enum AuthorityLevel {
   PRESIDENT
   COURT
   CLOSED
+}
+
+enum AuthorityLevel {
+  DEPARTMENT
+  COLLEGE
+  ACADEMIC_VICE_PRESIDENT
+  PRESIDENT
 }
 
 enum DocumentType {
@@ -71,7 +78,6 @@ model Role {
 model Department {
   id          String  @id @default(cuid())
   name        String  @unique
-  code        String  @unique
   description String?
   users       User[]
   cases       Case[]
@@ -85,9 +91,9 @@ model User {
   passwordHash    String
   accountStatus   AccountStatus @default(ACTIVE)
   roleId          String
-  role            Role          @relation(fields: [roleId], references: [id])
+  role            Role          @relation(fields: [roleId], references: [id], onDelete: Restrict)
   departmentId    String?
-  department      Department?   @relation(fields: [departmentId], references: [id])
+  department      Department?   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -113,22 +119,22 @@ model GrievanceCategory {
 }
 
 model Case {
-  id             String         @id @default(cuid())
-  caseNumber     String         @unique
+  id             String     @id @default(cuid())
+  caseNumber     String     @unique
   title          String
   description    String
-  currentStatus  CaseStatus     @default(SUBMITTED)
-  currentLevel   AuthorityLevel @default(INITIAL_APPEAL_COMMITTEE)
-  submissionDate DateTime       @default(now())
+  currentStatus  CaseStatus @default(SUBMITTED)
+  currentLevel   CaseStage  @default(INITIAL_APPEAL_COMMITTEE)
+  submissionDate DateTime   @default(now())
   closedAt       DateTime?
-  updatedAt      DateTime       @updatedAt
+  updatedAt      DateTime   @updatedAt
 
   studentId    String
-  student      User              @relation("StudentCases", fields: [studentId], references: [id])
+  student      User              @relation("StudentCases", fields: [studentId], references: [id], onDelete: Restrict)
   departmentId String
-  department   Department        @relation(fields: [departmentId], references: [id])
+  department   Department        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   categoryId   String
-  category     GrievanceCategory @relation(fields: [categoryId], references: [id])
+  category     GrievanceCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   documents            Document[]
   investigationReports InvestigationReport[]
@@ -138,17 +144,19 @@ model Case {
   histories            CaseHistory[]
   courtReferral        CourtReferral?
 
-  @@index([studentId])
+  @@index([studentId, submissionDate])
   @@index([departmentId, currentLevel])
+  @@index([currentLevel, submissionDate])
   @@index([currentStatus])
+  @@index([categoryId])
 }
 
 model Document {
   id            String       @id @default(cuid())
   caseId        String
-  case          Case         @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case          Case         @relation(fields: [caseId], references: [id], onDelete: Restrict)
   uploadedById  String
-  uploadedBy    User         @relation(fields: [uploadedById], references: [id])
+  uploadedBy    User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
   documentType  DocumentType @default(EVIDENCE)
   fileName      String
   mimeType      String
@@ -157,27 +165,29 @@ model Document {
   uploadDate    DateTime     @default(now())
 
   @@index([caseId])
+  @@index([uploadedById])
 }
 
 model InvestigationReport {
   id           String   @id @default(cuid())
   caseId       String
-  case         Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case         Case     @relation(fields: [caseId], references: [id], onDelete: Restrict)
   preparedById String
-  preparedBy   User     @relation(fields: [preparedById], references: [id])
+  preparedBy   User     @relation(fields: [preparedById], references: [id], onDelete: Restrict)
   findings     String
   summary      String
   reportDate   DateTime @default(now())
 
   @@index([caseId])
+  @@index([preparedById])
 }
 
 model Decision {
   id             String          @id @default(cuid())
   caseId         String
-  case           Case            @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case           Case            @relation(fields: [caseId], references: [id], onDelete: Restrict)
   authorityId    String
-  authority      User            @relation(fields: [authorityId], references: [id])
+  authority      User            @relation(fields: [authorityId], references: [id], onDelete: Restrict)
   authorityLevel AuthorityLevel
   outcome        DecisionOutcome
   description    String
@@ -185,22 +195,26 @@ model Decision {
   decisionDate   DateTime        @default(now())
 
   @@index([caseId])
+  @@index([authorityId])
 }
 
 model CaseEscalation {
   id              String         @id @default(cuid())
   caseId          String
-  case            Case           @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case            Case           @relation(fields: [caseId], references: [id], onDelete: Restrict)
   fromAuthorityId String
-  fromAuthority   User           @relation("EscalationFrom", fields: [fromAuthorityId], references: [id])
+  fromAuthority   User           @relation("EscalationFrom", fields: [fromAuthorityId], references: [id], onDelete: Restrict)
   toAuthorityId   String?
-  toAuthority     User?          @relation("EscalationTo", fields: [toAuthorityId], references: [id])
+  toAuthority     User?          @relation("EscalationTo", fields: [toAuthorityId], references: [id], onDelete: Restrict)
   fromLevel       AuthorityLevel
   toLevel         AuthorityLevel
   reason          String
   escalationDate  DateTime       @default(now())
 
   @@index([caseId])
+  @@index([toLevel, escalationDate])
+  @@index([fromAuthorityId])
+  @@index([toAuthorityId])
 }
 
 model Notification {
@@ -208,37 +222,42 @@ model Notification {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   caseId    String?
-  case      Case?    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case      Case?    @relation(fields: [caseId], references: [id], onDelete: SetNull)
   title     String
   message   String
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
 
   @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([caseId])
 }
 
 model CaseHistory {
   id                  String      @id @default(cuid())
   caseId              String
-  case                Case        @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case                Case        @relation(fields: [caseId], references: [id], onDelete: Restrict)
   userId              String
-  user                User        @relation(fields: [userId], references: [id])
+  user                User        @relation(fields: [userId], references: [id], onDelete: Restrict)
   activityDescription String
   previousStatus      CaseStatus?
   newStatus           CaseStatus
   activityDate        DateTime    @default(now())
 
   @@index([caseId, activityDate])
+  @@index([userId])
 }
 
 model CourtReferral {
   id              String    @id @default(cuid())
   caseId          String    @unique
-  case            Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  case            Case      @relation(fields: [caseId], references: [id], onDelete: Restrict)
   referredById    String
-  referredBy      User      @relation(fields: [referredById], references: [id])
+  referredBy      User      @relation(fields: [referredById], references: [id], onDelete: Restrict)
   referralDate    DateTime  @default(now())
   referralDetails String
   courtOutcome    String?
   outcomeDate     DateTime?
+
+  @@index([referredById])
 }
