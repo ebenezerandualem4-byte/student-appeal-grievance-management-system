@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum RoleName {
+  STUDENT
+  INITIAL_APPEAL_COMMITTEE
+  DEPARTMENT
+  COLLEGE
+  ACADEMIC_VICE_PRESIDENT
+  PRESIDENT
+  SYSTEM_ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CaseStatus {
+  SUBMITTED
+  UNDER_INVESTIGATION
+  FORWARDED_TO_DEPARTMENT
+  DEPARTMENT_REVIEW
+  ESCALATED_TO_COLLEGE
+  COLLEGE_REVIEW
+  ESCALATED_TO_AVP
+  AVP_REVIEW
+  ESCALATED_TO_PRESIDENT
+  PRESIDENT_REVIEW
+  REFERRED_TO_COURT
+  COURT_OUTCOME_RECORDED
+  RESOLVED_CLOSED
+}
+
+enum AuthorityLevel {
+  INITIAL_APPEAL_COMMITTEE
+  DEPARTMENT
+  COLLEGE
+  ACADEMIC_VICE_PRESIDENT
+  PRESIDENT
+  COURT
+  CLOSED
+}
+
+enum DocumentType {
+  EVIDENCE
+  INVESTIGATION_REPORT
+}
+
+enum DecisionOutcome {
+  RESOLVED
+  UNRESOLVED_ESCALATE
+  REFER_TO_COURT
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  description String?
+  users       User[]
+}
+
+model Department {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  code        String  @unique
+  description String?
+  users       User[]
+  cases       Case[]
+}
+
+model User {
+  id              String        @id @default(cuid())
+  studentIdNumber String?       @unique
+  fullName        String
+  email           String        @unique
+  passwordHash    String
+  accountStatus   AccountStatus @default(ACTIVE)
+  roleId          String
+  role            Role          @relation(fields: [roleId], references: [id])
+  departmentId    String?
+  department      Department?   @relation(fields: [departmentId], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  submittedCases       Case[]                @relation("StudentCases")
+  uploadedDocuments    Document[]
+  investigationReports InvestigationReport[]
+  decisions            Decision[]
+  escalationsFrom      CaseEscalation[]      @relation("EscalationFrom")
+  escalationsTo        CaseEscalation[]      @relation("EscalationTo")
+  notifications        Notification[]
+  caseHistories        CaseHistory[]
+  courtReferrals       CourtReferral[]
+
+  @@index([roleId])
+  @@index([departmentId])
+}
+
+model GrievanceCategory {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+  cases       Case[]
+}
+
+model Case {
+  id             String         @id @default(cuid())
+  caseNumber     String         @unique
+  title          String
+  description    String
+  currentStatus  CaseStatus     @default(SUBMITTED)
+  currentLevel   AuthorityLevel @default(INITIAL_APPEAL_COMMITTEE)
+  submissionDate DateTime       @default(now())
+  closedAt       DateTime?
+  updatedAt      DateTime       @updatedAt
+
+  studentId    String
+  student      User              @relation("StudentCases", fields: [studentId], references: [id])
+  departmentId String
+  department   Department        @relation(fields: [departmentId], references: [id])
+  categoryId   String
+  category     GrievanceCategory @relation(fields: [categoryId], references: [id])
+
+  documents            Document[]
+  investigationReports InvestigationReport[]
+  decisions            Decision[]
+  escalations          CaseEscalation[]
+  notifications        Notification[]
+  histories            CaseHistory[]
+  courtReferral        CourtReferral?
+
+  @@index([studentId])
+  @@index([departmentId, currentLevel])
+  @@index([currentStatus])
+}
+
+model Document {
+  id            String       @id @default(cuid())
+  caseId        String
+  case          Case         @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  uploadedById  String
+  uploadedBy    User         @relation(fields: [uploadedById], references: [id])
+  documentType  DocumentType @default(EVIDENCE)
+  fileName      String
+  mimeType      String
+  fileSizeBytes Int
+  storagePath   String
+  uploadDate    DateTime     @default(now())
+
+  @@index([caseId])
+}
+
+model InvestigationReport {
+  id           String   @id @default(cuid())
+  caseId       String
+  case         Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  preparedById String
+  preparedBy   User     @relation(fields: [preparedById], references: [id])
+  findings     String
+  summary      String
+  reportDate   DateTime @default(now())
+
+  @@index([caseId])
+}
+
+model Decision {
+  id             String          @id @default(cuid())
+  caseId         String
+  case           Case            @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  authorityId    String
+  authority      User            @relation(fields: [authorityId], references: [id])
+  authorityLevel AuthorityLevel
+  outcome        DecisionOutcome
+  description    String
+  recommendation String?
+  decisionDate   DateTime        @default(now())
+
+  @@index([caseId])
+}
+
+model CaseEscalation {
+  id              String         @id @default(cuid())
+  caseId          String
+  case            Case           @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  fromAuthorityId String
+  fromAuthority   User           @relation("EscalationFrom", fields: [fromAuthorityId], references: [id])
+  toAuthorityId   String?
+  toAuthority     User?          @relation("EscalationTo", fields: [toAuthorityId], references: [id])
+  fromLevel       AuthorityLevel
+  toLevel         AuthorityLevel
+  reason          String
+  escalationDate  DateTime       @default(now())
+
+  @@index([caseId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  caseId    String?
+  case      Case?    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}
+
+model CaseHistory {
+  id                  String      @id @default(cuid())
+  caseId              String
+  case                Case        @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User        @relation(fields: [userId], references: [id])
+  activityDescription String
+  previousStatus      CaseStatus?
+  newStatus           CaseStatus
+  activityDate        DateTime    @default(now())
+
+  @@index([caseId, activityDate])
+}
+
+model CourtReferral {
+  id              String    @id @default(cuid())
+  caseId          String    @unique
+  case            Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  referredById    String
+  referredBy      User      @relation(fields: [referredById], references: [id])
+  referralDate    DateTime  @default(now())
+  referralDetails String
+  courtOutcome    String?
+  outcomeDate     DateTime?
+}

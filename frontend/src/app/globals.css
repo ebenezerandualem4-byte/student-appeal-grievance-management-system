@@ -1,0 +1,156 @@
+@import "tailwindcss";
+
+/* Debre Berhan University portal colors. */
+@theme {
+  --color-brand-50: #e8f5f7;
+  --color-brand-400: #47b8f5;
+  --color-brand-600: #146b8a;
+  --color-brand-900: #3a5576;
+  --color-brand-header: #3a5576;
+  --color-brand-solid: #146b8a;
+  --color-brand-action: #476e9e;
+  --color-brand-action-hover: #3a5576;
+  --color-on-brand: #ffffff;
+  --color-on-warning-strong: #ffffff;
+  --color-ink: #0a0a0a;
+  --color-surface: #ffffff;
+  --color-page: #f2f2f2;
+
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+
+  --color-danger-50: #fef2f2;
+  --color-danger-300: #fca5a5;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-danger-900: #7f1d1d;
+
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-200: #fde68a;
+  --color-warning-500: #f59e0b;
+  --color-warning-700: #92400e;
+  --color-warning-900: #78350f;
+
+  --color-status-submitted-bg: #f0f9ff;
+  --color-status-submitted-text: #0c4a6e;
+  --color-status-submitted-border: #bae6fd;
+  --color-status-submitted-dot: #0ea5e9;
+  --color-status-resolved-bg: #ecfdf5;
+  --color-status-resolved-text: #064e3b;
+  --color-status-resolved-border: #a7f3d0;
+  --color-status-resolved-dot: #059669;
+  --color-status-closed-bg: #f1f5f9;
+  --color-status-closed-text: #1e293b;
+  --color-status-closed-border: #cbd5e1;
+  --color-status-closed-dot: #64748b;
+}
+
+@theme inline {
+  --font-sans: var(--font-roboto), Roboto, Helvetica, Arial, sans-serif;
+  --font-heading: var(--font-roboto), Roboto, Helvetica, Arial, sans-serif;
+
+  --color-slate-50: var(--color-neutral-50);
+  --color-slate-100: var(--color-neutral-100);
+  --color-slate-200: var(--color-neutral-200);
+  --color-slate-300: var(--color-neutral-300);
+  --color-slate-400: var(--color-neutral-400);
+  --color-slate-500: var(--color-neutral-500);
+  --color-slate-600: var(--color-neutral-600);
+  --color-slate-700: var(--color-neutral-700);
+  --color-slate-800: var(--color-neutral-800);
+  --color-slate-900: var(--color-neutral-900);
+
+  --color-red-50: var(--color-danger-50);
+  --color-red-300: var(--color-danger-300);
+  --color-red-600: var(--color-danger-600);
+  --color-red-700: var(--color-danger-700);
+  --color-red-900: var(--color-danger-900);
+
+  --color-emerald-50: var(--color-status-resolved-bg);
+  --color-emerald-700: var(--color-status-resolved-text);
+}
+
+:root {
+  color-scheme: light;
+  --background: var(--color-page);
+  --foreground: var(--color-neutral-900);
+  --focus-color: var(--color-brand-600);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-brand-50: #142a38;
+  --color-brand-400: #7dd3fc;
+  --color-brand-600: #7dd3fc;
+  --color-brand-900: #a5cee3;
+  --color-brand-header: #101b2a;
+  --color-brand-solid: #175b78;
+  --color-brand-action: #2d4d70;
+  --color-brand-action-hover: #3c6187;
+  --color-ink: #f8fafc;
+  --color-surface: #182333;
+  --color-page: #0d1522;
+
+  --color-neutral-50: #111a28;
+  --color-neutral-100: #182333;
+  --color-neutral-200: #263447;
+  --color-neutral-300: #35455b;
+  --color-neutral-400: #56677f;
+  --color-neutral-500: #8c9db3;
+  --color-neutral-600: #aab8ca;
+  --color-neutral-700: #ccd6e3;
+  --color-neutral-800: #e3eaf3;
+  --color-neutral-900: #f7fafc;
+
+  --color-danger-50: #341e25;
+  --color-danger-300: #82404b;
+  --color-danger-600: #f87171;
+  --color-danger-700: #fca5a5;
+  --color-danger-900: #fee2e2;
+
+  --color-warning-50: #342b1a;
+  --color-warning-100: #493816;
+  --color-warning-200: #6b501a;
+  --color-warning-500: #fbbf24;
+  --color-warning-700: #744409;
+  --color-warning-900: #fcd34d;
+
+  --color-status-submitted-bg: #142938;
+  --color-status-submitted-text: #bae6fd;
+  --color-status-submitted-border: #234d65;
+  --color-status-submitted-dot: #38bdf8;
+  --color-status-resolved-bg: #153128;
+  --color-status-resolved-text: #a7f3d0;
+  --color-status-resolved-border: #286148;
+  --color-status-resolved-dot: #34d399;
+  --color-status-closed-bg: #202b39;
+  --color-status-closed-text: #d1dbe8;
+  --color-status-closed-border: #394a60;
+  --color-status-closed-dot: #9aa8bb;
+
+  --background: var(--color-page);
+  --foreground: var(--color-neutral-900);
+  --focus-color: #7dd3fc;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* Visible keyboard focus everywhere (NFR-16 accessibility). */
+:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
