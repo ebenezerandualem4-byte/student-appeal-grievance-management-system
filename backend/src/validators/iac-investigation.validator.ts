@@ -4,7 +4,6 @@ export const caseIdParamsSchema = z.object({
   id: z.string().cuid('Invalid case id'),
 });
 
-
 export const createInvestigationReportSchema = z.object({
   summary: z
     .string()
@@ -17,7 +16,6 @@ export const createInvestigationReportSchema = z.object({
     .min(1, 'Findings are required')
     .max(20000, 'Findings must be at most 20000 characters'),
 });
-
 
 export const forwardToDepartmentParamsSchema = caseIdParamsSchema;
 

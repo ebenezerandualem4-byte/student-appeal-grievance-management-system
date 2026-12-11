@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   caseIdParamsSchema,
   createInvestigationReportSchema,
-} from '../../src/validators/investigation.validator';
+} from '../../src/validators/iac-investigation.validator';
 
 // Prisma `@default(cuid())` ids look like this
 const validCuid = 'clx1234567890abcdefghij';

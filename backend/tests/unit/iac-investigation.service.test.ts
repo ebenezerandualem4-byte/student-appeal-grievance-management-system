@@ -23,7 +23,7 @@ const { prismaMock, txMock } = vi.hoisted(() => {
 
 vi.mock('../../src/config/prisma', () => ({ prisma: prismaMock }));
 
-import { createReport, forwardToDepartment } from '../../src/services/investigation.service';
+import { createReport, forwardToDepartment } from '../../src/services/iac-investigation.service';
 
 const iacActor = {
   id: 'iac-user-1',

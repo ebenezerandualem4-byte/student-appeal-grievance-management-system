@@ -2,8 +2,7 @@ import { CaseStage, CaseStatus, RoleName } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { ApiError } from '../utils/apiError';
-import type { CreateInvestigationReportInput } from '../validators/investigation.validator';
-
+import type { CreateInvestigationReportInput } from '../validators/iac-investigation.validator';
 
 export interface AuthActor {
   id: string;
@@ -22,7 +21,6 @@ export interface ForwardToDepartmentResult {
   reportCount: number;
 }
 
-
 function assertInitialAppealCommittee(actor: AuthActor): void {
   if (actor.role !== RoleName.INITIAL_APPEAL_COMMITTEE) {
     throw new ApiError(
@@ -33,7 +31,6 @@ function assertInitialAppealCommittee(actor: AuthActor): void {
   }
 }
 
-
 function assertAssignedToInitialAppealCommittee(currentLevel: CaseStage): void {
   if (currentLevel !== CaseStage.INITIAL_APPEAL_COMMITTEE) {
     throw new ApiError(
@@ -43,7 +40,6 @@ function assertAssignedToInitialAppealCommittee(currentLevel: CaseStage): void {
     );
   }
 }
-
 
 async function notifyStudent(
   tx: Prisma.TransactionClient,
@@ -58,7 +54,6 @@ async function notifyStudent(
     },
   });
 }
-
 
 export async function createReport(
   actor: AuthActor,
@@ -115,7 +110,6 @@ export async function createReport(
       });
     }
 
-   
     if (investigationCase.currentStatus === CaseStatus.SUBMITTED) {
       await notifyStudent(tx, {
         studentId: investigationCase.studentId,
@@ -138,7 +132,6 @@ export async function createReport(
     return report;
   });
 }
-
 
 export async function forwardToDepartment(
   actor: AuthActor,
@@ -186,7 +179,6 @@ export async function forwardToDepartment(
 
     const departmentName = investigationCase.department.name;
 
-    
     const transition = await tx.case.updateMany({
       where: {
         id: caseId,
