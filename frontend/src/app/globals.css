@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* Debre Berhan University portal colors. */
+@theme {
+  --color-brand-50: #e8f5f7;
+  --color-brand-400: #47b8f5;
+  --color-brand-600: #47B8F5;
+  --color-brand-900: #3A5576;
+  --color-brand-action: #7892c2;
+  --color-brand-action-hover: #476e9e;
+  --color-ink: #0a0a0a;
+  --color-surface: #ffffff;
+  --color-page: #f2f2f2;
+
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-200: #fde68a;
+  --color-warning-500: #f59e0b;
+  --color-warning-900: #78350f;
+
+  --color-status-submitted-bg: #f0f9ff;
+  --color-status-submitted-text: #0c4a6e;
+  --color-status-submitted-border: #bae6fd;
+  --color-status-submitted-dot: #0ea5e9;
+  --color-status-resolved-bg: #ecfdf5;
+  --color-status-resolved-text: #064e3b;
+  --color-status-resolved-border: #a7f3d0;
+  --color-status-resolved-dot: #059669;
+  --color-status-closed-bg: #f1f5f9;
+  --color-status-closed-text: #1e293b;
+  --color-status-closed-border: #cbd5e1;
+  --color-status-closed-dot: #64748b;
+}
+
+@theme inline {
+  --font-sans: var(--font-roboto), Roboto, Helvetica, Arial, sans-serif;
+  --font-heading: var(--font-roboto), Roboto, Helvetica, Arial, sans-serif;
+}
+
+:root {
+  --background: var(--color-page);
+  --foreground: var(--color-neutral-900);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* Visible keyboard focus everywhere (NFR-16 accessibility). */
+:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
