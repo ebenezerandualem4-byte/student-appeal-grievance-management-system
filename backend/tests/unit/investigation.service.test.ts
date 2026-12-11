@@ -40,11 +40,13 @@ const studentActor = {
 const caseId = 'clx1234567890abcdefghij';
 const departmentName = 'Computer Science';
 const caseNumber = 'SAGMS-2026-0001';
+const caseTitle = 'Grade appeal';
 const studentId = 'student-user-1';
 
 const baseCase = {
   id: caseId,
   caseNumber,
+  title: caseTitle,
   studentId,
   currentStatus: CaseStatus.SUBMITTED,
   currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE,
@@ -137,7 +139,7 @@ describe('createReport', () => {
         userId: studentId,
         caseId,
         title: 'Case under investigation',
-        message: `Your case ${caseNumber} is now under investigation by the Initial Appeal Committee.`,
+        message: `Your case ${caseNumber} (${caseTitle}) is now under investigation by the Initial Appeal Committee.`,
       },
     });
   });
@@ -289,7 +291,7 @@ describe('forwardToDepartment', () => {
         userId: studentId,
         caseId,
         title: 'Case forwarded to department',
-        message: `Your case ${caseNumber} has been forwarded to the ${departmentName} for review.`,
+        message: `Your case ${caseNumber} (${caseTitle}) has been forwarded to the ${departmentName} for review.`,
       },
     });
   });

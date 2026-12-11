@@ -73,6 +73,7 @@ export async function createReport(
       select: {
         id: true,
         caseNumber: true,
+        title: true,
         studentId: true,
         currentStatus: true,
         currentLevel: true,
@@ -120,7 +121,7 @@ export async function createReport(
         studentId: investigationCase.studentId,
         caseId,
         title: 'Case under investigation',
-        message: `Your case ${investigationCase.caseNumber} is now under investigation by the Initial Appeal Committee.`,
+        message: `Your case ${investigationCase.caseNumber} (${investigationCase.title}) is now under investigation by the Initial Appeal Committee.`,
       });
     }
 
@@ -151,6 +152,7 @@ export async function forwardToDepartment(
       select: {
         id: true,
         caseNumber: true,
+        title: true,
         studentId: true,
         currentStatus: true,
         currentLevel: true,
@@ -219,7 +221,7 @@ export async function forwardToDepartment(
       studentId: investigationCase.studentId,
       caseId,
       title: 'Case forwarded to department',
-      message: `Your case ${investigationCase.caseNumber} has been forwarded to the ${departmentName} for review.`,
+      message: `Your case ${investigationCase.caseNumber} (${investigationCase.title}) has been forwarded to the ${departmentName} for review.`,
     });
 
     return {
