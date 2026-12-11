@@ -234,6 +234,31 @@ components:
           type: string
           format: date-time
 
+    InvestigationForwardResult:
+      type: object
+      required: [case, departmentName, reportCount]
+      properties:
+        case:
+          type: object
+          required: [id, caseNumber, currentStatus, currentLevel]
+          properties:
+            id:
+              type: string
+            caseNumber:
+              type: string
+              example: DBU-COC-2026-0001
+            currentStatus:
+              $ref: '#/components/schemas/CaseStatus'
+            currentLevel:
+              $ref: '#/components/schemas/CaseStage'
+        departmentName:
+          type: string
+          example: Software Engineering
+        reportCount:
+          type: integer
+          minimum: 1
+          example: 1
+
     DecisionItem:
       type: object
       properties:
@@ -290,7 +315,7 @@ components:
 
   responses:
     BadRequest:
-      description: Validation or state transition error
+      description: Request validation error (invalid body or path parameter)
       content:
         application/json:
           schema:
@@ -309,6 +334,12 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     NotFound:
       description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Invalid workflow state transition (wrong stage, status, or missing prerequisite)
       content:
         application/json:
           schema:
@@ -735,12 +766,20 @@ paths:
   /cases/{id}/investigation-reports:
     post:
       summary: Record investigation findings and prepare report (IAC, FR-11..FR-13)
+      description: >
+        Only INITIAL_APPEAL_COMMITTEE may record a report, and only while the case is
+        assigned to the committee (currentLevel = INITIAL_APPEAL_COMMITTEE) in SUBMITTED
+        or UNDER_INVESTIGATION status. The first report moves the case to
+        UNDER_INVESTIGATION and notifies the student. Logs to CaseHistory.
+        `preparedById` and `caseId` are derived server-side and are not accepted from
+        the request body (unknown fields are ignored).
       tags: [Investigations]
       security: [{ cookieAuth: [] }]
       parameters:
         - in: path
           name: id
           required: true
+          description: Case id (cuid)
           schema: { type: string }
       requestBody:
         required: true
@@ -752,28 +791,88 @@ paths:
               properties:
                 summary:
                   type: string
+                  minLength: 1
+                  maxLength: 5000
+                  description: Brief summary of the investigation (trimmed server-side).
                 findings:
                   type: string
+                  minLength: 1
+                  maxLength: 20000
+                  description: Detailed investigation findings (trimmed server-side).
       responses:
         '201':
-          description: Investigation report saved
+          description: Investigation report saved; the case is UNDER_INVESTIGATION
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Investigation report recorded successfully
+                  data:
+                    $ref: '#/components/schemas/InvestigationReportItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /cases/{id}/forward-to-department:
     post:
       summary: Forward investigation report and case to Department (IAC, FR-14, BR-05)
       description: >
         Workflow activity performed by INITIAL_APPEAL_COMMITTEE after investigation.
-        Logs to CaseHistory and moves the case to Department; does not create a formal CaseEscalation.
+        Requires currentLevel = INITIAL_APPEAL_COMMITTEE, currentStatus =
+        UNDER_INVESTIGATION, and at least one investigation report. Has no request body:
+        the target is always the case's own department (case.departmentId). Moves the
+        case to FORWARDED_TO_DEPARTMENT / DEPARTMENT, logs to CaseHistory, notifies the
+        student, and does not create a formal CaseEscalation. After forwarding, the
+        committee can no longer act on the case.
       tags: [Investigations]
       security: [{ cookieAuth: [] }]
       parameters:
         - in: path
           name: id
           required: true
+          description: Case id (cuid)
           schema: { type: string }
       responses:
         '200':
           description: Case forwarded to Department
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Case forwarded to department successfully
+                  data:
+                    $ref: '#/components/schemas/InvestigationForwardResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /cases/{id}/decisions:
     post:
