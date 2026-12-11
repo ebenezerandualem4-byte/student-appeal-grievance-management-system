@@ -7,6 +7,7 @@ import { LayoutDashboard, FilePlus2, UserRound, Mail, MapPin } from "lucide-reac
 import { FOREIGN_CASE_ID } from "@/mocks/cases";
 import { useScenario, withScenario } from "@/lib/mockScenario";
 import type { MockScenario } from "@/types/case.types";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -16,7 +17,7 @@ const NAV = [
 
 function TopInfoBar() {
   return (
-    <div className="bg-brand-900 text-xs text-surface">
+    <div className="bg-brand-header text-xs text-on-brand">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-2 sm:px-6">
         <span className="inline-flex items-center gap-1.5">
           <MapPin size={14} aria-hidden="true" /> Debre Berhan, Amhara, Ethiopia
@@ -34,16 +35,16 @@ function MainNav() {
   const scenario = useScenario();
 
   return (
-    <header className="bg-brand-600 text-surface">
+    <header className="bg-brand-header text-on-brand">
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <Link href={withScenario("/dashboard", scenario)} className="font-heading text-base font-bold text-surface">
+        <Link href={withScenario("/dashboard", scenario)} className="font-heading text-base font-bold text-on-brand">
           Debre Berhan University
-          <span className="block text-xs font-normal text-neutral-300">
+          <span className="block text-xs font-normal text-on-brand/80">
             Student Appeal and Grievance System
           </span>
         </Link>
 
-        <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto">
+        <nav aria-label="Main" className="-mx-1 flex items-center gap-1 overflow-x-auto">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || (href === "/dashboard" && pathname.startsWith("/cases/") && pathname !== "/cases/new");
             return (
@@ -53,8 +54,8 @@ function MainNav() {
                 aria-current={active ? "page" : undefined}
                 className={`inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium ${
                   active
-                    ? "text-surface underline decoration-brand-400 decoration-2 underline-offset-8"
-                    : "text-surface hover:underline"
+                    ? "text-on-brand underline decoration-brand-400 decoration-2 underline-offset-8"
+                    : "text-on-brand hover:underline"
                 }`}
               >
                 <Icon size={16} aria-hidden="true" />
@@ -62,6 +63,7 @@ function MainNav() {
               </Link>
             );
           })}
+            <ThemeToggle />
         </nav>
       </div>
     </header>
@@ -92,7 +94,7 @@ function MockScenarioBar() {
               aria-current={scenario === s.value ? "true" : undefined}
               className={`rounded px-2 py-1 ${
                 scenario === s.value
-                  ? "bg-warning-900 text-surface"
+                  ? "bg-warning-700 text-on-warning-strong"
                   : "underline hover:bg-warning-100"
               }`}
             >
@@ -116,7 +118,7 @@ export function StudentShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col">
       <TopInfoBar />
       {/* useSearchParams needs a Suspense boundary in the App Router */}
-      <Suspense fallback={<div className="h-16 bg-brand-600" />}>
+      <Suspense fallback={<div className="h-16 bg-brand-header" />}>
         <MainNav />
         <MockScenarioBar />
       </Suspense>

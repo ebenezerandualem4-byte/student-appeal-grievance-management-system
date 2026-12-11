@@ -31,7 +31,7 @@ export function CategoryPicker({
         {CATEGORIES.map((category, index) => (
           <label
             key={category.id}
-            className={`flex cursor-pointer gap-3 rounded-lg border bg-white p-3 transition-colors has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:ring-1 has-[:checked]:ring-brand-600 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 ${
+            className={`flex cursor-pointer gap-3 rounded-lg border bg-surface p-3 transition-colors has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:ring-1 has-[:checked]:ring-brand-600 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 ${
               error ? "border-red-600" : "border-slate-300 hover:border-slate-400"
             }`}
           >

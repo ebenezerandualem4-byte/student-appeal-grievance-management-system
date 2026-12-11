@@ -17,9 +17,9 @@ export function CaseProgress({ step, finished }: { step: number; finished: boole
             <span
               className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
                 done
-                  ? "bg-brand-600 text-surface"
+                  ? "bg-brand-solid text-on-brand"
                   : current
-                    ? "bg-brand-action text-surface ring-4 ring-brand-action/25"
+                    ? "bg-brand-action text-on-brand ring-4 ring-brand-action/25"
                     : "bg-neutral-200 text-neutral-600"
               }`}
             >

@@ -69,7 +69,7 @@ export function EvidencePicker({
           if (!disabled) addFiles(e.dataTransfer.files);
         }}
         className={`rounded-lg border-2 border-dashed p-5 text-center transition-colors ${
-          dragging ? "border-brand-600 bg-brand-50" : "border-slate-300 bg-white"
+          dragging ? "border-brand-600 bg-brand-50" : "border-slate-300 bg-surface"
         }`}
       >
         <Paperclip size={22} className="mx-auto text-brand-600" aria-hidden="true" />
@@ -113,7 +113,7 @@ export function EvidencePicker({
       <FieldError id="evidence" message={error} />
 
       {files.length > 0 && (
-        <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white" aria-label="Attached files">
+        <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-surface" aria-label="Attached files">
           {files.map((file, index) => {
             const Icon = file.type.startsWith("image/") ? ImageIcon : FileText;
             return (

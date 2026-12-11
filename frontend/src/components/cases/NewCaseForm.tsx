@@ -253,7 +253,7 @@ export function NewCaseForm() {
         onSubmit={handleSubmit}
         noValidate
         aria-busy={submitting}
-        className="space-y-7 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+        className="space-y-7 rounded-xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-6"
       >
         <FormField
           id="department"

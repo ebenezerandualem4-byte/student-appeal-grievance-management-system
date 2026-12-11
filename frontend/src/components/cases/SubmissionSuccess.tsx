@@ -49,7 +49,7 @@ export function SubmissionSuccess({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <div className="rounded-xl border border-slate-200 bg-surface p-6 shadow-sm sm:p-8">
       <div className="flex flex-col items-center text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
           <CheckCircle2 size={32} aria-hidden="true" />
