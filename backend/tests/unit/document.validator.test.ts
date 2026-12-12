@@ -17,6 +17,7 @@ function createFile(
 describe('Document Validator', () => {
   it('accepts a valid PDF file', async () => {
     const buffer = Buffer.from('%PDF-1.7\n');
+
     const result = await validateDocumentFile(
       createFile(buffer, 'application/pdf'),
     );
@@ -46,6 +47,13 @@ describe('Document Validator', () => {
     const buffer = Buffer.from([
       0x89, 0x50, 0x4e, 0x47,
       0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x0d,
+      0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x01,
+      0x00, 0x00, 0x00, 0x01,
+      0x08, 0x02, 0x00, 0x00,
+      0x00, 0x90, 0x77, 0x53,
+      0xde,
     ]);
 
     const result = await validateDocumentFile(
@@ -72,7 +80,10 @@ describe('Document Validator', () => {
   });
 
   it('rejects files larger than 10 MB', async () => {
-    const buffer = Buffer.alloc(10 * 1024 * 1024 + 1);
+    const buffer = Buffer.alloc(
+      10 * 1024 * 1024 + 1,
+    );
+
     const file = createFile(buffer, 'application/pdf');
 
     await expect(
@@ -97,6 +108,7 @@ describe('Document Validator', () => {
 
   it('rejects content that does not match the declared MIME type', async () => {
     const buffer = Buffer.from('%PDF-1.7\n');
+
     const file = createFile(buffer, 'image/png');
 
     await expect(
