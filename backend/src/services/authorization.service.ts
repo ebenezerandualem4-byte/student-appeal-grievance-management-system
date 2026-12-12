@@ -1,4 +1,4 @@
-import { AuthorityLevel, CaseStatus, DocumentType, RoleName } from '@prisma/client';
+import { CaseStage, CaseStatus, DocumentType, RoleName } from '@prisma/client';
 import { AuthenticatedUser } from '../types/express';
 
 export interface CaseScopeRecord {
@@ -6,7 +6,7 @@ export interface CaseScopeRecord {
   studentId: string;
   departmentId: string;
   currentStatus: CaseStatus;
-  currentLevel: AuthorityLevel;
+  currentLevel: CaseStage;
 }
 
 export interface DocumentScopeRecord {
@@ -32,7 +32,7 @@ export function canAccessCase(user: AuthenticatedUser, caseRecord: CaseScopeReco
 
     case RoleName.INITIAL_APPEAL_COMMITTEE:
       return (
-        caseRecord.currentLevel === AuthorityLevel.INITIAL_APPEAL_COMMITTEE ||
+        caseRecord.currentLevel === CaseStage.INITIAL_APPEAL_COMMITTEE ||
         PRE_DEPARTMENT_STATUSES.includes(caseRecord.currentStatus)
       );
 
@@ -45,15 +45,15 @@ export function canAccessCase(user: AuthenticatedUser, caseRecord: CaseScopeReco
       );
 
     case RoleName.COLLEGE:
-      return caseRecord.currentLevel === AuthorityLevel.COLLEGE;
+      return caseRecord.currentLevel === CaseStage.COLLEGE;
 
     case RoleName.ACADEMIC_VICE_PRESIDENT:
-      return caseRecord.currentLevel === AuthorityLevel.ACADEMIC_VICE_PRESIDENT;
+      return caseRecord.currentLevel === CaseStage.ACADEMIC_VICE_PRESIDENT;
 
     case RoleName.PRESIDENT:
       return (
-        caseRecord.currentLevel === AuthorityLevel.PRESIDENT ||
-        caseRecord.currentLevel === AuthorityLevel.COURT
+        caseRecord.currentLevel === CaseStage.PRESIDENT ||
+        caseRecord.currentLevel === CaseStage.COURT
       );
 
     case RoleName.SYSTEM_ADMIN:

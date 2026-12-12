@@ -4,7 +4,6 @@ import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import {
   AccountStatus,
-  AuthorityLevel,
   CaseStatus,
   DocumentType,
   RoleName,
@@ -119,42 +118,42 @@ const cases = {
     studentId: 'student-a',
     departmentId: 'dept-se',
     currentStatus: CaseStatus.SUBMITTED,
-    currentLevel: AuthorityLevel.INITIAL_APPEAL_COMMITTEE,
+    currentLevel: 'INITIAL_APPEAL_COMMITTEE',
   },
   'case-a-dept': {
     id: 'case-a-dept',
     studentId: 'student-a',
     departmentId: 'dept-se',
     currentStatus: CaseStatus.DEPARTMENT_REVIEW,
-    currentLevel: AuthorityLevel.DEPARTMENT,
+    currentLevel: 'DEPARTMENT',
   },
   'case-b-dept-cs': {
     id: 'case-b-dept-cs',
     studentId: 'student-b',
     departmentId: 'dept-cs',
     currentStatus: CaseStatus.DEPARTMENT_REVIEW,
-    currentLevel: AuthorityLevel.DEPARTMENT,
+    currentLevel: 'DEPARTMENT',
   },
   'case-college': {
     id: 'case-college',
     studentId: 'student-a',
     departmentId: 'dept-se',
     currentStatus: CaseStatus.COLLEGE_REVIEW,
-    currentLevel: AuthorityLevel.COLLEGE,
+    currentLevel: 'COLLEGE',
   },
   'case-avp': {
     id: 'case-avp',
     studentId: 'student-a',
     departmentId: 'dept-se',
     currentStatus: CaseStatus.AVP_REVIEW,
-    currentLevel: AuthorityLevel.ACADEMIC_VICE_PRESIDENT,
+    currentLevel: 'ACADEMIC_VICE_PRESIDENT',
   },
   'case-president': {
     id: 'case-president',
     studentId: 'student-a',
     departmentId: 'dept-se',
     currentStatus: CaseStatus.PRESIDENT_REVIEW,
-    currentLevel: AuthorityLevel.PRESIDENT,
+    currentLevel: 'PRESIDENT',
   },
 };
 
