@@ -1,5 +1,6 @@
 
 import { ApiError } from '../utils/apiError';
+import { fromBuffer } from 'file-type';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
@@ -16,6 +17,27 @@ export interface ValidatedDocument {
   mimeType: AllowedMimeType;
   extension: 'pdf' | 'jpg' | 'png';
 }
+
+const EXPECTED_TYPES: Record<
+  AllowedMimeType,
+  {
+    mime: string;
+    extension: 'pdf' | 'jpg' | 'png';
+  }
+> = {
+  'application/pdf': {
+    mime: 'application/pdf',
+    extension: 'pdf',
+  },
+  'image/jpeg': {
+    mime: 'image/jpeg',
+    extension: 'jpg',
+  },
+  'image/png': {
+    mime: 'image/png',
+    extension: 'png',
+  },
+};
 
 export async function validateDocumentFile(
   file: Express.Multer.File,
@@ -48,10 +70,8 @@ export async function validateDocumentFile(
     );
   }
 
-  // Detect the real file type from its content.
-  const { fileTypeFromBuffer } = await import('file-type');
-
-  const detected = await fileTypeFromBuffer(file.buffer);
+  // Detect the actual file type using its binary content.
+  const detected = await fromBuffer(file.buffer);
 
   if (!detected) {
     throw new ApiError(
@@ -61,26 +81,8 @@ export async function validateDocumentFile(
     );
   }
 
-  const expectedTypes: Record<
-    AllowedMimeType,
-    { mime: string; extension: 'pdf' | 'jpg' | 'png' }
-  > = {
-    'application/pdf': {
-      mime: 'application/pdf',
-      extension: 'pdf',
-    },
-    'image/jpeg': {
-      mime: 'image/jpeg',
-      extension: 'jpg',
-    },
-    'image/png': {
-      mime: 'image/png',
-      extension: 'png',
-    },
-  };
-
   const expected =
-    expectedTypes[file.mimetype as AllowedMimeType];
+    EXPECTED_TYPES[file.mimetype as AllowedMimeType];
 
   if (
     detected.mime !== expected.mime ||
@@ -94,7 +96,7 @@ export async function validateDocumentFile(
   }
 
   return {
-    mimeType: expected.mime as AllowedMimeType,
+    mimeType: expected.mime,
     extension: expected.extension,
   };
 }
