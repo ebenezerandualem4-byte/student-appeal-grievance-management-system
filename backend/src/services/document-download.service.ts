@@ -9,7 +9,6 @@ const SIGNED_URL_EXPIRY_SECONDS = 60;
 export async function createDocumentDownloadUrl(
   documentId: string,
 ) {
-  // Find the document metadata.
   const document = await prisma.document.findUnique({
     where: { id: documentId },
     select: {
@@ -28,7 +27,6 @@ export async function createDocumentDownloadUrl(
     );
   }
 
-  // Generate a temporary signed URL from the private bucket.
   const { data, error } = await supabase.storage
     .from(env.SUPABASE_STORAGE_BUCKET)
     .createSignedUrl(
@@ -51,7 +49,7 @@ export async function createDocumentDownloadUrl(
     documentId: document.id,
     fileName: document.fileName,
     mimeType: document.mimeType,
-    expiresIn: SIGNED_URL_EXPIRY_SECONDS,
-    downloadUrl: data.signedUrl,
+    signedUrl: data.signedUrl,
+    expiresInSeconds: SIGNED_URL_EXPIRY_SECONDS,
   };
 }
