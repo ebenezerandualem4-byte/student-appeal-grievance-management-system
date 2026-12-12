@@ -17,10 +17,8 @@ interface UploadDocumentInput {
 export async function uploadDocument(
   input: UploadDocumentInput,
 ) {
-  // Validate file size, MIME type, and actual file content.
   const validated = await validateDocumentFile(input.file);
 
-  // Confirm that the case exists before uploading.
   const existingCase = await prisma.case.findUnique({
     where: { id: input.caseId },
     select: { id: true },
@@ -34,13 +32,11 @@ export async function uploadDocument(
     );
   }
 
-  // Generate a server-controlled storage path.
   const storagePath = [
     input.caseId,
     `${randomUUID()}.${validated.extension}`,
   ].join('/');
 
-  // Sanitize the original filename for safe display.
   const safeFileName = path
     .basename(input.file.originalname.replace(/\\/g, '/'))
     .replace(/[\u0000-\u001F\u007F]/g, '')
@@ -55,7 +51,6 @@ export async function uploadDocument(
     );
   }
 
-  // Upload the file to the private Supabase bucket.
   const { error: uploadError } = await supabase.storage
     .from(env.SUPABASE_STORAGE_BUCKET)
     .upload(storagePath, input.file.buffer, {
@@ -72,7 +67,6 @@ export async function uploadDocument(
   }
 
   try {
-    // Save document metadata in PostgreSQL.
     const document = await prisma.document.create({
       data: {
         caseId: input.caseId,
@@ -87,11 +81,19 @@ export async function uploadDocument(
 
     return document;
   } catch {
-    // Remove the uploaded object if database saving fails.
-    // This prevents orphaned storage files where cleanup succeeds.
-    await supabase.storage
-      .from(env.SUPABASE_STORAGE_BUCKET)
-      .remove([storagePath]);
+    // Attempt cleanup without hiding the original database failure.
+    try {
+      const { error: cleanupError } = await supabase.storage
+        .from(env.SUPABASE_STORAGE_BUCKET)
+        .remove([storagePath]);
+
+      if (cleanupError) {
+        // Do not expose storage details or credentials.
+        // A failed cleanup may require later orphan-file reconciliation.
+      }
+    } catch {
+      // Preserve the original metadata failure.
+    }
 
     throw new ApiError(
       500,
