@@ -96,7 +96,7 @@ export function Sidebar({ role, isMobileOpen, onCloseMobile }: SidebarProps) {
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block">
+      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-surface lg:block">
         {navContent}
       </aside>
 
@@ -108,7 +108,7 @@ export function Sidebar({ role, isMobileOpen, onCloseMobile }: SidebarProps) {
             aria-hidden="true"
             onClick={onCloseMobile}
           />
-          <aside className="relative z-50 flex w-72 max-w-[80vw] flex-col border-r border-slate-200 bg-white shadow-xl">
+          <aside className="relative z-50 flex w-72 max-w-[80vw] flex-col border-r border-slate-200 bg-surface shadow-xl">
             {navContent}
           </aside>
         </div>

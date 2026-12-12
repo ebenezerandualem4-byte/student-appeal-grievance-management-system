@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { UserPlus } from 'lucide-react';
 import { FormShell } from '@/components/forms/FormShell';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Button, Input } from '@/components/ui';
+import { Button, DbuLogo, Input } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/lib/apiClient';
 import {
@@ -114,11 +114,15 @@ export default function RegisterPage() {
 
   return (
     <PageContainer maxWidth="sm" className="py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="mx-auto w-full max-w-lg rounded-3xl border border-slate-200/80 bg-surface/95 p-6 shadow-[0_24px_70px_-35px_rgba(15,23,42,0.45)] backdrop-blur sm:p-8">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+          <DbuLogo className="mx-auto mb-4" />
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-8 ring-brand-50/60">
             <UserPlus className="h-5 w-5" aria-hidden="true" />
           </div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-brand-600">
+            Student registration
+          </p>
           <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
             Student Registration
           </h1>
@@ -228,7 +232,7 @@ export default function RegisterPage() {
           </Button>
         </FormShell>
 
-        <p className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
+        <p className="mt-6 border-t border-slate-200/80 pt-5 text-center text-sm text-slate-600">
           Already registered?{' '}
           <Link
             href="/login"

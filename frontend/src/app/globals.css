@@ -1,33 +1,132 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
-  --font-display: ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-500: #2563eb;
-  --color-brand-600: #1d4ed8;
-  --color-brand-700: #1e40af;
-  --color-brand-800: #1e3a8a;
-  --color-brand-900: #172554;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: Merriweather, Georgia, serif;
+  --color-brand-50: #e8f5f7;
+  --color-brand-100: #d4edf1;
+  --color-brand-200: #a9dbe3;
+  --color-brand-400: #47b8f5;
+  --color-brand-500: #2980b9;
+  --color-brand-600: #146b8a;
+  --color-brand-700: #125d77;
+  --color-brand-800: #0e4a60;
+  --color-brand-900: #3a5576;
+  --color-brand-header: #2980b9;
+  --color-brand-solid: #146b8a;
+  --color-brand-action: #2980b9;
+  --color-brand-action-hover: #226f9f;
+  --color-gold-500: #d6b15c;
+  --color-on-brand: #ffffff;
+  --color-on-warning-strong: #ffffff;
+  --color-surface: #ffffff;
+  --color-page: #f2f2f2;
+  --color-ink: #0a0a0a;
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+  --color-danger-50: #fef2f2;
+  --color-danger-300: #fca5a5;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-danger-900: #7f1d1d;
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-200: #fde68a;
+  --color-warning-500: #f59e0b;
+  --color-warning-700: #92400e;
+  --color-warning-900: #78350f;
 }
 
-@layer base {
+@theme inline {
+  --color-slate-50: var(--color-neutral-50);
+  --color-slate-100: var(--color-neutral-100);
+  --color-slate-200: var(--color-neutral-200);
+  --color-slate-300: var(--color-neutral-300);
+  --color-slate-400: var(--color-neutral-400);
+  --color-slate-500: var(--color-neutral-500);
+  --color-slate-600: var(--color-neutral-600);
+  --color-slate-700: var(--color-neutral-700);
+  --color-slate-800: var(--color-neutral-800);
+  --color-slate-900: var(--color-neutral-900);
+  --color-red-50: var(--color-danger-50);
+  --color-red-300: var(--color-danger-300);
+  --color-red-600: var(--color-danger-600);
+  --color-red-700: var(--color-danger-700);
+  --color-red-900: var(--color-danger-900);
+}
+
+:root {
+  color-scheme: light;
+  --background: var(--color-page);
+  --foreground: var(--color-neutral-900);
+  --focus-color: var(--color-brand-600);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-brand-50: #172f42;
+  --color-brand-100: #1d4054;
+  --color-brand-200: #2b6078;
+  --color-brand-400: #7dc5e6;
+  --color-brand-500: #267da7;
+  --color-brand-600: #8bd1ef;
+  --color-brand-700: #a8dff1;
+  --color-brand-800: #c3e6f4;
+  --color-brand-header: #132238;
+  --color-brand-solid: #1d5f86;
+  --color-brand-action: #1d5f86;
+  --color-brand-action-hover: #267da7;
+  --color-gold-500: #f0cc75;
+  --color-ink: #f8fafc;
+  --color-surface: #182333;
+  --color-page: #0d1522;
+  --color-neutral-50: #111a28;
+  --color-neutral-100: #182333;
+  --color-neutral-200: #263447;
+  --color-neutral-300: #35455b;
+  --color-neutral-400: #56677f;
+  --color-neutral-500: #8c9db3;
+  --color-neutral-600: #aab8ca;
+  --color-neutral-700: #ccd6e3;
+  --color-neutral-800: #e3eaf3;
+  --color-neutral-900: #f7fafc;
+  --color-danger-50: #341e25;
+  --color-danger-600: #f87171;
+  --color-danger-700: #fca5a5;
+  --color-danger-900: #fee2e2;
+  --background: var(--color-page);
+  --foreground: var(--color-neutral-900);
+  --focus-color: #7dd3fc;
+}
+
+html {
+  background: var(--background);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
   html {
-    scroll-behavior: smooth;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
-
-  body {
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: var(--font-sans);
-  }
-
-  :focus-visible {
-    outline: 2px solid #2563eb;
-    outline-offset: 2px;
+    scroll-behavior: auto;
   }
 }

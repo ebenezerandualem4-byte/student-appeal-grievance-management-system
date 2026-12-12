@@ -71,7 +71,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             required={required}
             aria-invalid={Boolean(error)}
             aria-describedby={describedBy || undefined}
-            className={`block h-10 w-full appearance-none rounded-lg border bg-white pl-3 pr-9 text-sm text-slate-900 transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 ${
+            className={`block h-10 w-full appearance-none rounded-lg border bg-surface pl-3 pr-9 text-sm text-slate-900 transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 ${
               error
                 ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
                 : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
