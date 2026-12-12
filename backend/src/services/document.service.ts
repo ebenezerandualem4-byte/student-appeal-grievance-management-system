@@ -17,6 +17,7 @@ interface UploadDocumentInput {
 export async function uploadDocument(
   input: UploadDocumentInput,
 ) {
+  // Validate file size, MIME type, and actual file content.
   const validated = await validateDocumentFile(input.file);
 
   // Confirm that the case exists before uploading.
@@ -26,7 +27,11 @@ export async function uploadDocument(
   });
 
   if (!existingCase) {
-    throw new ApiError(404, 'CASE_NOT_FOUND', 'Case not found.');
+    throw new ApiError(
+      404,
+      'CASE_NOT_FOUND',
+      'Case not found.',
+    );
   }
 
   // Generate a server-controlled storage path.
@@ -35,8 +40,22 @@ export async function uploadDocument(
     `${randomUUID()}.${validated.extension}`,
   ].join('/');
 
-  const safeFileName = path.basename(input.file.originalname);
+  // Sanitize the original filename for safe display.
+  const safeFileName = path
+    .basename(input.file.originalname.replace(/\\/g, '/'))
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, 255);
 
+  if (!safeFileName) {
+    throw new ApiError(
+      400,
+      'INVALID_FILE_NAME',
+      'The uploaded file must have a valid filename.',
+    );
+  }
+
+  // Upload the file to the private Supabase bucket.
   const { error: uploadError } = await supabase.storage
     .from(env.SUPABASE_STORAGE_BUCKET)
     .upload(storagePath, input.file.buffer, {
@@ -53,6 +72,7 @@ export async function uploadDocument(
   }
 
   try {
+    // Save document metadata in PostgreSQL.
     const document = await prisma.document.create({
       data: {
         caseId: input.caseId,
@@ -67,14 +87,11 @@ export async function uploadDocument(
 
     return document;
   } catch {
-    // Prevent an orphaned storage object if database saving fails.
-    const { error: cleanupError } = await supabase.storage
+    // Remove the uploaded object if database saving fails.
+    // This prevents orphaned storage files where cleanup succeeds.
+    await supabase.storage
       .from(env.SUPABASE_STORAGE_BUCKET)
       .remove([storagePath]);
-
-    if (cleanupError) {
-      // Do not log credentials, file contents, or storage URLs.
-    }
 
     throw new ApiError(
       500,

@@ -151,3 +151,20 @@ describe('Document Upload Service', () => {
     expect(removedPaths).toEqual([uploadedPath]);
   });
 });
+
+  it('sanitizes directory paths from the original filename', async () => {
+    const file = createPdfFile();
+    file.originalname = '../../private\\evidence.pdf';
+
+    await uploadDocument({
+      caseId: 'case-123',
+      uploadedById: 'user-123',
+      file,
+    });
+
+    expect(mocks.createDocument).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        fileName: 'evidence.pdf',
+      }),
+    });
+  });
