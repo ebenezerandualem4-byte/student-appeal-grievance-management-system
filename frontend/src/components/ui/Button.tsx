@@ -14,7 +14,7 @@ const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary:
     'bg-brand-action text-on-brand shadow-sm hover:bg-brand-action-hover active:bg-brand-800 disabled:bg-brand-400',
   secondary:
-    'bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950 shadow-xs disabled:bg-slate-400',
+    'bg-brand-header text-white hover:bg-brand-solid active:bg-brand-800 shadow-xs disabled:bg-slate-400',
   outline:
     'border border-slate-300 bg-surface text-slate-700 hover:border-brand-300 hover:bg-brand-50 active:bg-slate-100 disabled:text-slate-400',
   danger:

@@ -6,7 +6,6 @@ import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopInfoBar } from '@/components/layout/TopInfoBar';
 import { DbuLogo } from '@/components/ui/DbuLogo';
-import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
 
 const AUTH_PATHS = ['/login', '/register'];
@@ -40,10 +39,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen flex-col bg-page">
         <TopInfoBar />
         <header className="border-b border-white/10 bg-brand-header text-on-brand">
-          <div className="mx-auto flex min-h-[5.25rem] max-w-screen-2xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="relative mx-auto flex min-h-16 max-w-screen-2xl items-center gap-4 px-4 py-2 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-              <div className="flex h-11 w-14 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 p-1.5 sm:h-12 sm:w-16">
-                <DbuLogo compact className="h-9 w-12 sm:h-10 sm:w-14" />
+              <div className="flex h-10 w-12 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 p-1">
+                <DbuLogo compact className="h-8 w-10" />
               </div>
               <div className="min-w-0">
                 <p className="font-display truncate text-lg font-bold leading-tight text-gold-500 sm:text-xl">
@@ -53,9 +52,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   Student Appeal &amp; Grievance Management System
                 </p>
               </div>
-            </div>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10">
-              <ThemeToggle />
             </div>
           </div>
         </header>

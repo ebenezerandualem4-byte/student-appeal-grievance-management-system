@@ -20,19 +20,19 @@ const variantConfig: Record<
   { container: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   info: {
-    container: 'border-sky-200 bg-sky-50 text-sky-950',
+    container: 'sagms-alert-info',
     icon: Info,
   },
   success: {
-    container: 'border-emerald-200 bg-emerald-50 text-emerald-950',
+    container: 'sagms-alert-success',
     icon: CheckCircle2,
   },
   warning: {
-    container: 'border-amber-200 bg-amber-50 text-amber-950',
+    container: 'sagms-alert-warning',
     icon: AlertTriangle,
   },
   error: {
-    container: 'border-red-200 bg-red-50 text-red-950',
+    container: 'sagms-alert-error',
     icon: AlertCircle,
   },
 };

@@ -29,6 +29,19 @@ function extractUser(data: unknown): UserSummary | null {
   return null;
 }
 
+function getRegistrationErrorMessage(error: ApiClientError): string {
+  switch (error.code) {
+    case 'INVALID_DEPARTMENT':
+      return 'Registration cannot continue because this department is not configured. Please use a valid department ID provided by the university administrator.';
+    case 'DUPLICATE_ACCOUNT':
+      return 'An account with this email address or student ID already exists. Try signing in instead.';
+    case 'NETWORK_ERROR':
+      return 'The registration service could not be reached. Confirm that the backend is running at http://localhost:5000 and try again.';
+    default:
+      return error.message || 'Registration could not be completed. Please review your details and try again.';
+  }
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const { refreshUser, setUser } = useAuth();
@@ -103,7 +116,7 @@ export default function RegisterPage() {
             backendFieldErrors as FieldErrors<keyof RegisterFormValues>,
           );
         }
-        setServerError(error.message);
+        setServerError(getRegistrationErrorMessage(error));
       } else {
         setServerError('An unexpected error occurred during registration.');
       }
@@ -203,7 +216,7 @@ export default function RegisterPage() {
             label="Department"
             name="departmentId"
             placeholder="Enter your department ID"
-            hint="Department selection will be connected in Issue 07."
+            hint="Enter the ID of a department already configured by the university administrator."
             required
             value={values.departmentId}
             onChange={handleFieldChange('departmentId')}

@@ -97,7 +97,7 @@ export function Modal({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`relative z-10 w-full rounded-xl border border-slate-200 bg-white shadow-xl ${sizeClasses[size]}`}
+        className={`relative z-10 w-full rounded-xl border border-slate-200 bg-surface shadow-xl ${sizeClasses[size]}`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
           <div>
@@ -126,7 +126,7 @@ export function Modal({
         <div className="px-6 py-4">{children}</div>
 
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3 rounded-b-xl">
+          <div className="flex flex-wrap items-center justify-end gap-2 rounded-b-xl border-t border-slate-200 bg-slate-100 px-6 py-3">
             {footer}
           </div>
         )}
