@@ -71,7 +71,17 @@ export async function validateDocumentFile(
   }
 
   // Detect the actual file type from its binary content.
-  const detected = await fromBuffer(file.buffer);
+  let detected;
+
+  try {
+    detected = await fromBuffer(file.buffer);
+  } catch {
+    throw new ApiError(
+      400,
+      'INVALID_FILE_CONTENT',
+      'The uploaded file content is invalid or incomplete.',
+    );
+  }
 
   if (!detected) {
     throw new ApiError(
