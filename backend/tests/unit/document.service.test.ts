@@ -1,4 +1,5 @@
-﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
+﻿
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   findCase: vi.fn(),
@@ -53,13 +54,16 @@ describe('Document Upload Service', () => {
     vi.clearAllMocks();
 
     mocks.findCase.mockResolvedValue({ id: 'case-123' });
+
     mocks.upload.mockResolvedValue({ error: null });
+
     mocks.createDocument.mockResolvedValue({
       id: 'document-123',
       caseId: 'case-123',
       fileName: 'evidence.pdf',
       mimeType: 'application/pdf',
     });
+
     mocks.remove.mockResolvedValue({ error: null });
   });
 
@@ -76,6 +80,7 @@ describe('Document Upload Service', () => {
     });
 
     expect(mocks.upload).toHaveBeenCalledTimes(1);
+
     expect(mocks.createDocument).toHaveBeenCalledWith({
       data: expect.objectContaining({
         caseId: 'case-123',
@@ -88,6 +93,24 @@ describe('Document Upload Service', () => {
 
     expect(result.id).toBe('document-123');
     expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it('sanitizes directory paths from the original filename', async () => {
+    const file = createPdfFile();
+
+    file.originalname = '../../private\\evidence.pdf';
+
+    await uploadDocument({
+      caseId: 'case-123',
+      uploadedById: 'user-123',
+      file,
+    });
+
+    expect(mocks.createDocument).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        fileName: 'evidence.pdf',
+      }),
+    });
   });
 
   it('rejects an upload when the case does not exist', async () => {
@@ -151,20 +174,3 @@ describe('Document Upload Service', () => {
     expect(removedPaths).toEqual([uploadedPath]);
   });
 });
-
-  it('sanitizes directory paths from the original filename', async () => {
-    const file = createPdfFile();
-    file.originalname = '../../private\\evidence.pdf';
-
-    await uploadDocument({
-      caseId: 'case-123',
-      uploadedById: 'user-123',
-      file,
-    });
-
-    expect(mocks.createDocument).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        fileName: 'evidence.pdf',
-      }),
-    });
-  });
