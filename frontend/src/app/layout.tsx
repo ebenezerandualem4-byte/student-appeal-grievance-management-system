@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
-import { Roboto } from "next/font/google";
-import Script from "next/script";
+import { Inter, Merriweather } from "next/font/google";
+import { AuthProvider } from "@/providers/AuthProvider";
 import "./globals.css";
 
-const roboto = Roboto({
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const merriweather = Merriweather({
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-roboto",
+  weight: ["400", "700"],
+  variable: "--font-merriweather",
 });
 
 export const metadata: Metadata = {
@@ -16,22 +17,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={roboto.variable} suppressHydrationWarning>
-      <body className="min-h-screen antialiased">
-        <Script id="theme-init" strategy="beforeInteractive">
-          {`(() => {
-            let theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-            try {
-              const savedTheme = window.localStorage.getItem("theme");
-              if (savedTheme === "light" || savedTheme === "dark") theme = savedTheme;
-            } catch (error) {
-              console.warn("Could not read the saved theme preference.", error);
-            }
-            document.documentElement.dataset.theme = theme;
-          })();`}
-        </Script>
-        {children}
-      </body>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${merriweather.variable}`}
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className="min-h-screen antialiased"><AuthProvider>{children}</AuthProvider></body>
     </html>
   );
 }

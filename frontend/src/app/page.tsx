@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { HomeRedirect } from "@/components/auth/HomeRedirect";
 
-// TODO: once auth exists, redirect to /login or the role's dashboard.
 export default function Home() {
-  redirect("/dashboard");
+  return <HomeRedirect />;
 }

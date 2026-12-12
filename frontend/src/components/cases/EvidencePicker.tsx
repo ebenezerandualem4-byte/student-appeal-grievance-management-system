@@ -104,7 +104,7 @@ export function EvidencePicker({
       </div>
 
       {rejected.length > 0 && (
-        <ul role="alert" className="mt-2 space-y-1 text-sm text-red-700">
+        <ul role="alert" className="mt-2 space-y-1 text-sm text-danger-700">
           {rejected.map((message) => (
             <li key={message}>{message}</li>
           ))}

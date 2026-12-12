@@ -199,7 +199,7 @@ export function NewCaseForm() {
         </h1>
         <p className="mt-1 text-sm text-slate-600">
           Tell us what happened. Your case goes to the Initial Appeal Committee first. Fields marked
-          <span aria-hidden="true" className="text-red-700"> * </span>
+          <span aria-hidden="true" className="text-danger-700"> * </span>
           <span className="sr-only">with an asterisk </span>
           are required.
         </p>
@@ -207,7 +207,7 @@ export function NewCaseForm() {
 
       {/* Submission failed (network or server). Nothing was saved. */}
       {submitError && (
-        <div role="alert" className="flex gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+        <div role="alert" className="flex gap-3 rounded-xl border border-danger-300 bg-danger-50 p-4 text-sm text-danger-900">
           <AlertTriangle size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
           <div>
             <p className="font-semibold">We could not submit your case</p>
@@ -226,7 +226,7 @@ export function NewCaseForm() {
           ref={summaryRef}
           tabIndex={-1}
           role="alert"
-          className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+          className="rounded-xl border border-danger-300 bg-danger-50 p-4 text-sm text-danger-900 outline-none focus-visible:ring-2 focus-visible:ring-danger-600"
         >
           <p className="font-semibold">
             {summaryItems.length === 1
@@ -318,7 +318,7 @@ export function NewCaseForm() {
           />
           <p
             id="description-count"
-            className={`mt-1 text-right text-xs ${descriptionTooLong ? "font-semibold text-red-700" : "text-slate-600"}`}
+            className={`mt-1 text-right text-xs ${descriptionTooLong ? "font-semibold text-danger-700" : "text-slate-600"}`}
           >
             {descriptionLength} / {DESCRIPTION_RULES.max} characters (minimum {DESCRIPTION_RULES.min})
           </p>

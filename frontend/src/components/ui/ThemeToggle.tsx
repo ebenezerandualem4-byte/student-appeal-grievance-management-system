@@ -6,8 +6,19 @@ import { Moon, Sun } from "lucide-react";
 const THEME_CHANGE_EVENT = "themechange";
 
 function subscribeToTheme(callback: () => void) {
+  function handleStorage(event: StorageEvent) {
+    if (event.key !== "theme") return;
+    document.documentElement.dataset.theme =
+      event.newValue === "dark" ? "dark" : "light";
+    callback();
+  }
+
   window.addEventListener(THEME_CHANGE_EVENT, callback);
-  return () => window.removeEventListener(THEME_CHANGE_EVENT, callback);
+  window.addEventListener("storage", handleStorage);
+  return () => {
+    window.removeEventListener(THEME_CHANGE_EVENT, callback);
+    window.removeEventListener("storage", handleStorage);
+  };
 }
 
 function getThemeSnapshot() {

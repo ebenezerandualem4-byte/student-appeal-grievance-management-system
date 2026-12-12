@@ -6,10 +6,11 @@
   --color-brand-400: #47b8f5;
   --color-brand-600: #146b8a;
   --color-brand-900: #3a5576;
-  --color-brand-header: #3a5576;
+  --color-brand-header: #2980B9;
   --color-brand-solid: #146b8a;
-  --color-brand-action: #476e9e;
-  --color-brand-action-hover: #3a5576;
+  --color-brand-action: #2980B9;
+  --color-brand-action-hover: #226f9f;
+  --color-gold-500: #d6b15c;
   --color-on-brand: #ffffff;
   --color-on-warning-strong: #ffffff;
   --color-ink: #0a0a0a;
@@ -89,14 +90,15 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --color-brand-50: #142a38;
-  --color-brand-400: #7dd3fc;
-  --color-brand-600: #7dd3fc;
-  --color-brand-900: #a5cee3;
-  --color-brand-header: #101b2a;
-  --color-brand-solid: #175b78;
-  --color-brand-action: #2d4d70;
-  --color-brand-action-hover: #3c6187;
+  --color-brand-50: #172f42;
+  --color-brand-400: #7dc5e6;
+  --color-brand-600: #8bd1ef;
+  --color-brand-900: #c3e6f4;
+  --color-brand-header: #132238;
+  --color-brand-solid: #1d5f86;
+  --color-brand-action: #1d5f86;
+  --color-brand-action-hover: #267da7;
+  --color-gold-500: #f0cc75;
   --color-ink: #f8fafc;
   --color-surface: #182333;
   --color-page: #0d1522;
@@ -147,6 +149,17 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+html {
+  background: var(--background);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    transition: none;
+  }
 }
 
 /* Visible keyboard focus everywhere (NFR-16 accessibility). */

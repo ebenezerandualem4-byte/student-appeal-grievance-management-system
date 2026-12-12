@@ -32,7 +32,7 @@ export function CategoryPicker({
           <label
             key={category.id}
             className={`flex cursor-pointer gap-3 rounded-lg border bg-surface p-3 transition-colors has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:ring-1 has-[:checked]:ring-brand-600 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 ${
-              error ? "border-red-600" : "border-slate-300 hover:border-slate-400"
+              error ? "border-danger-600" : "border-slate-300 hover:border-slate-400"
             }`}
           >
             <input
