@@ -1,17 +1,16 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserPlus } from 'lucide-react';
 import { FormShell } from '@/components/forms/FormShell';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Button, Input, Select, type SelectOption } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/lib/apiClient';
 import {
   getDashboardPathForRole,
-  getDepartments,
   registerStudent,
 } from '@/lib/auth';
 import {
@@ -19,7 +18,7 @@ import {
   RegisterFormValues,
   validateRegisterForm,
 } from '@/lib/validators/auth';
-import type { Department, UserSummary } from '@/types/auth';
+import type { UserSummary } from '@/types/auth';
 
 function extractUser(data: unknown): UserSummary | null {
   if (!data || typeof data !== 'object') return null;
@@ -42,53 +41,12 @@ export default function RegisterPage() {
     password: '',
     confirmPassword: '',
   });
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [isLoadingDepartments, setIsLoadingDepartments] = useState(true);
-  const [departmentsError, setDepartmentsError] = useState<string | null>(null);
-
   const [fieldErrors, setFieldErrors] = useState<
     FieldErrors<keyof RegisterFormValues>
   >({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadDepartments() {
-      setIsLoadingDepartments(true);
-      setDepartmentsError(null);
-      try {
-        const res = await getDepartments();
-        if (active) {
-          setDepartments(Array.isArray(res.data) ? res.data : []);
-        }
-      } catch (error) {
-        if (active) {
-          const message =
-            error instanceof ApiClientError
-              ? error.message
-              : 'Failed to load departments.';
-          setDepartmentsError(message);
-        }
-      } finally {
-        if (active) {
-          setIsLoadingDepartments(false);
-        }
-      }
-    }
-
-    void loadDepartments();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const departmentOptions: SelectOption[] = departments.map((dept) => ({
-    value: dept.id,
-    label: `${dept.name} (${dept.code})`,
-  }));
 
   const handleFieldChange =
     (field: keyof RegisterFormValues) =>
@@ -171,11 +129,10 @@ export default function RegisterPage() {
 
         <FormShell
           onSubmit={handleSubmit}
-          serverError={serverError ?? departmentsError}
+          serverError={serverError}
           successMessage={successMessage}
           onDismissError={() => {
             setServerError(null);
-            setDepartmentsError(null);
           }}
           onDismissSuccess={() => setSuccessMessage(null)}
         >
@@ -217,20 +174,16 @@ export default function RegisterPage() {
             disabled={isSubmitting}
           />
 
-          <Select
+          <Input
             label="Department"
             name="departmentId"
+            placeholder="Enter your department ID"
+            hint="Department selection will be connected in Issue 07."
             required
-            placeholder={
-              isLoadingDepartments
-                ? 'Loading departments...'
-                : 'Select your department'
-            }
-            options={departmentOptions}
             value={values.departmentId}
             onChange={handleFieldChange('departmentId')}
             error={fieldErrors.departmentId}
-            disabled={isSubmitting || isLoadingDepartments}
+            disabled={isSubmitting}
           />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
