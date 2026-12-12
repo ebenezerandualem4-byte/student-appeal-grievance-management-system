@@ -21,7 +21,7 @@ export interface ValidatedDocument {
 const EXPECTED_TYPES: Record<
   AllowedMimeType,
   {
-    mime: string;
+    mime: AllowedMimeType;
     extension: 'pdf' | 'jpg' | 'png';
   }
 > = {
@@ -70,7 +70,7 @@ export async function validateDocumentFile(
     );
   }
 
-  // Detect the actual file type using its binary content.
+  // Detect the actual file type from its binary content.
   const detected = await fromBuffer(file.buffer);
 
   if (!detected) {
@@ -96,7 +96,7 @@ export async function validateDocumentFile(
   }
 
   return {
-    mimeType: expected.mime,
+    mimeType: file.mimetype as AllowedMimeType,
     extension: expected.extension,
   };
 }
