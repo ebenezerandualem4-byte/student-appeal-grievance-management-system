@@ -12,11 +12,11 @@ export interface ButtonProps
 
 const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary:
-    'bg-brand-action text-on-brand hover:bg-brand-action-hover active:bg-brand-800 shadow-xs disabled:bg-brand-400',
+    'bg-brand-action text-on-brand shadow-sm hover:bg-brand-action-hover active:bg-brand-800 disabled:bg-brand-400',
   secondary:
     'bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950 shadow-xs disabled:bg-slate-400',
   outline:
-    'border border-slate-300 bg-surface text-slate-700 hover:bg-brand-50 active:bg-slate-100 disabled:text-slate-400',
+    'border border-slate-300 bg-surface text-slate-700 hover:border-brand-300 hover:bg-brand-50 active:bg-slate-100 disabled:text-slate-400',
   danger:
     'bg-red-600 text-white hover:bg-red-700 active:bg-red-800 shadow-xs disabled:bg-red-400',
   ghost:
@@ -24,9 +24,9 @@ const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
 };
 
 const sizeClasses: Record<NonNullable<ButtonProps['size']>, string> = {
-  sm: 'h-8 px-3 text-xs rounded-md gap-1.5',
-  md: 'h-10 px-4 text-sm rounded-lg gap-2',
-  lg: 'h-11 px-5 text-base rounded-lg gap-2',
+  sm: 'h-10 px-3.5 text-xs rounded-lg gap-1.5',
+  md: 'h-11 px-4 text-sm rounded-xl gap-2',
+  lg: 'h-12 px-5 text-base rounded-xl gap-2',
 };
 
 /**
@@ -56,7 +56,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={isLoading}
-        className={`inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-70 ${variantClasses[variant]} ${sizeClasses[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+        className={`inline-flex cursor-pointer items-center justify-center font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-70 ${variantClasses[variant]} ${sizeClasses[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
         {...props}
       >
         {isLoading && (

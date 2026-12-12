@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
-  --font-display: Merriweather, Georgia, serif;
-  --color-brand-50: #e8f5f7;
-  --color-brand-100: #d4edf1;
-  --color-brand-200: #a9dbe3;
-  --color-brand-400: #47b8f5;
-  --color-brand-500: #2980b9;
-  --color-brand-600: #146b8a;
-  --color-brand-700: #125d77;
-  --color-brand-800: #0e4a60;
-  --color-brand-900: #3a5576;
-  --color-brand-header: #2980b9;
-  --color-brand-solid: #146b8a;
-  --color-brand-action: #2980b9;
-  --color-brand-action-hover: #226f9f;
-  --color-gold-500: #d6b15c;
+  --font-sans: Lato, Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "EB Garamond", Georgia, serif;
+  --color-brand-50: #e9f9fb;
+  --color-brand-100: #d3f1f5;
+  --color-brand-200: #a8e3ea;
+  --color-brand-400: #39b5c5;
+  --color-brand-500: #168fa3;
+  --color-brand-600: #0b7285;
+  --color-brand-700: #075d6d;
+  --color-brand-800: #064c59;
+  --color-brand-900: #063c47;
+  --color-brand-header: #0b7285;
+  --color-brand-solid: #0b7285;
+  --color-brand-action: #0b7285;
+  --color-brand-action-hover: #075d6d;
+  --color-gold-500: #d6ad32;
   --color-on-brand: #ffffff;
   --color-on-warning-strong: #ffffff;
   --color-surface: #ffffff;
-  --color-page: #f2f2f2;
+  --color-page: #f3fbfc;
   --color-ink: #0a0a0a;
   --color-neutral-50: #f8fafc;
   --color-neutral-100: #f1f5f9;
@@ -68,6 +68,7 @@
   --background: var(--color-page);
   --foreground: var(--color-neutral-900);
   --focus-color: var(--color-brand-600);
+  --auth-panel: #0b7285;
 }
 
 :root[data-theme='dark'] {
@@ -80,10 +81,10 @@
   --color-brand-600: #8bd1ef;
   --color-brand-700: #a8dff1;
   --color-brand-800: #c3e6f4;
-  --color-brand-header: #132238;
-  --color-brand-solid: #1d5f86;
-  --color-brand-action: #1d5f86;
-  --color-brand-action-hover: #267da7;
+  --color-brand-header: #020617;
+  --color-brand-solid: #0c4a6e;
+  --color-brand-action: #0369a1;
+  --color-brand-action-hover: #0284c7;
   --color-gold-500: #f0cc75;
   --color-ink: #f8fafc;
   --color-surface: #182333;
@@ -105,6 +106,7 @@
   --background: var(--color-page);
   --foreground: var(--color-neutral-900);
   --focus-color: #7dd3fc;
+  --auth-panel: #020617;
 }
 
 html {
@@ -118,6 +120,18 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+button,
+a,
+select,
+input {
+  touch-action: manipulation;
+}
+
+::selection {
+  background: var(--color-brand-200);
+  color: var(--color-neutral-900);
 }
 
 :focus-visible {

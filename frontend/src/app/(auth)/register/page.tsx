@@ -113,20 +113,41 @@ export default function RegisterPage() {
   };
 
   return (
-    <PageContainer maxWidth="sm" className="py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-lg rounded-3xl border border-slate-200/80 bg-surface/95 p-6 shadow-[0_24px_70px_-35px_rgba(15,23,42,0.45)] backdrop-blur sm:p-8">
-        <div className="mb-6 text-center">
-          <DbuLogo className="mx-auto mb-4" />
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-8 ring-brand-50/60">
+    <PageContainer maxWidth="xl" className="py-8 sm:py-12">
+      <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[1.75rem] border border-slate-200 bg-surface shadow-[0_28px_80px_-40px_rgba(15,23,42,0.6)] lg:grid-cols-[0.82fr_1.18fr]">
+        <aside className="relative hidden overflow-hidden bg-[var(--auth-panel)] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-10">
+          <div className="relative">
+            <div className="mb-10 inline-flex rounded-2xl border border-white/15 bg-white/10 p-2">
+              <DbuLogo compact className="h-10 w-14" />
+            </div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-yellow-200">
+              Student registration
+            </p>
+            <h2 className="mt-4 font-display text-4xl font-semibold leading-tight">
+              Start with a clear record.
+            </h2>
+            <p className="mt-5 max-w-xs text-sm leading-6 text-slate-300">
+              Create your account once, then keep every appeal update and response in view.
+            </p>
+          </div>
+          <div className="relative border-t border-white/15 pt-5 text-xs leading-5 text-slate-400">
+            <p className="font-semibold text-slate-200">For DBU students</p>
+            <p className="mt-1">Use your university details so your account can be matched correctly.</p>
+          </div>
+        </aside>
+
+        <div className="p-6 sm:p-10">
+        <div className="mb-7 text-center lg:text-left">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-8 ring-brand-50/60 lg:mx-0">
             <UserPlus className="h-5 w-5" aria-hidden="true" />
           </div>
           <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-brand-600">
             Student registration
           </p>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900">
             Student Registration
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
+          <p className="mt-2 text-sm leading-6 text-slate-600">
             Create your College of Computing student account to submit and track appeals
           </p>
         </div>
@@ -232,7 +253,7 @@ export default function RegisterPage() {
           </Button>
         </FormShell>
 
-        <p className="mt-6 border-t border-slate-200/80 pt-5 text-center text-sm text-slate-600">
+        <p className="mt-7 border-t border-slate-200/80 pt-5 text-center text-sm text-slate-600">
           Already registered?{' '}
           <Link
             href="/login"
@@ -241,6 +262,7 @@ export default function RegisterPage() {
             Sign in here
           </Link>
         </p>
+        </div>
       </div>
     </PageContainer>
   );

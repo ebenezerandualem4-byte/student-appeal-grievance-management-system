@@ -20,19 +20,19 @@ const variantConfig: Record<
   { container: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   info: {
-    container: 'border-blue-200 bg-blue-50 text-blue-900',
+    container: 'border-sky-200 bg-sky-50 text-sky-950',
     icon: Info,
   },
   success: {
-    container: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+    container: 'border-emerald-200 bg-emerald-50 text-emerald-950',
     icon: CheckCircle2,
   },
   warning: {
-    container: 'border-amber-200 bg-amber-50 text-amber-900',
+    container: 'border-amber-200 bg-amber-50 text-amber-950',
     icon: AlertTriangle,
   },
   error: {
-    container: 'border-red-200 bg-red-50 text-red-900',
+    container: 'border-red-200 bg-red-50 text-red-950',
     icon: AlertCircle,
   },
 };
@@ -52,7 +52,7 @@ export function Alert({
   return (
     <div
       role="alert"
-      className={`flex items-start gap-3 rounded-lg border p-3.5 text-sm ${container} ${className}`}
+      className={`flex items-start gap-3 rounded-xl border p-4 text-sm leading-5 ${container} ${className}`}
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
@@ -64,7 +64,7 @@ export function Alert({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss alert"
-          className="shrink-0 rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg opacity-70 transition-opacity hover:bg-black/5 hover:opacity-100"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

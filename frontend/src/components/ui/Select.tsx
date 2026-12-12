@@ -53,7 +53,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="text-sm font-medium text-slate-700"
+            className="text-sm font-semibold text-slate-700"
           >
             {label}
             {required && (
@@ -71,7 +71,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             required={required}
             aria-invalid={Boolean(error)}
             aria-describedby={describedBy || undefined}
-            className={`block h-10 w-full appearance-none rounded-lg border bg-surface pl-3 pr-9 text-sm text-slate-900 transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 ${
+            className={`block h-12 w-full appearance-none rounded-xl border bg-surface pl-3.5 pr-10 text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 ${
               error
                 ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
                 : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
