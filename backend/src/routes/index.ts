@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { env } from '../config/env';
+import authRouter from './auth.routes';
 
 const router = Router();
 
@@ -14,5 +15,7 @@ router.get('/health', (_req, res) => {
     },
   });
 });
+
+router.use('/auth', authRouter);
 
 export default router;
