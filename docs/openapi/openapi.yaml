@@ -195,6 +195,145 @@ components:
           format: date-time
           nullable: true
 
+    CaseListItem:
+      type: object
+      required:
+        - id
+        - caseNumber
+        - title
+        - currentStatus
+        - currentLevel
+        - submissionDate
+      properties:
+        id:
+          type: string
+        caseNumber:
+          type: string
+          example: DBU-COC-2026-0001
+        title:
+          type: string
+          example: Unfair final exam grading
+        currentStatus:
+          $ref: '#/components/schemas/CaseStatus'
+        currentLevel:
+          $ref: '#/components/schemas/CaseStage'
+        submissionDate:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+        department:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              example: Software Engineering
+        category:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              example: Academic-related
+        student:
+          type: object
+          properties:
+            id:
+              type: string
+            fullName:
+              type: string
+              example: Student One
+
+    CaseDetail:
+      type: object
+      required:
+        - id
+        - caseNumber
+        - title
+        - description
+        - currentStatus
+        - currentLevel
+        - submissionDate
+        - student
+        - department
+        - category
+      properties:
+        id:
+          type: string
+        caseNumber:
+          type: string
+          example: DBU-COC-2026-0001
+        title:
+          type: string
+          example: Unfair final exam grading
+        description:
+          type: string
+        currentStatus:
+          $ref: '#/components/schemas/CaseStatus'
+        currentLevel:
+          $ref: '#/components/schemas/CaseStage'
+        submissionDate:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+        student:
+          type: object
+          properties:
+            id:
+              type: string
+            fullName:
+              type: string
+              example: Student One
+            email:
+              type: string
+              format: email
+            studentIdNumber:
+              type: string
+              nullable: true
+        department:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              example: Software Engineering
+        category:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              example: Academic-related
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentItem'
+        investigationReports:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvestigationReportItem'
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DecisionItem'
+        histories:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseHistoryItem'
+
     DocumentItem:
       type: object
       properties:
@@ -682,22 +821,49 @@ paths:
           $ref: '#/components/responses/BadRequest'
     get:
       summary: List cases scoped to current user role & department (FR-28)
+      description: >
+        Returns only the cases the authenticated user is allowed to see.
+        Students see their own cases; the IAC sees its stage and pre-department
+        cases; Department users see their own department; College, AVP, and
+        President see their own stage. The `status` filter can only narrow the
+        result, never widen the role scope.
       tags: [Cases]
       security: [{ cookieAuth: [] }]
       parameters:
         - in: query
           name: page
-          schema: { type: integer, default: 1 }
+          schema: { type: integer, minimum: 1, default: 1 }
         - in: query
           name: limit
-          schema: { type: integer, default: 10 }
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
         - in: query
           name: status
           schema:
             $ref: '#/components/schemas/CaseStatus'
       responses:
         '200':
-          description: Paginated list of cases
+          description: Paginated list of cases scoped to the authenticated user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data, meta]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CaseListItem'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /cases/{id}:
     get:
@@ -711,7 +877,20 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Case details
+          description: Case details scoped to the authenticated user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/CaseDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -793,6 +972,49 @@ paths:
           $ref: '#/components/responses/Forbidden'
 
   /cases/{id}/investigation-reports:
+    get:
+      summary: List investigation reports for a case (IAC, Department, College, AVP, President)
+      description: >
+        Returns the investigation reports recorded for the case, oldest first.
+        Access follows case visibility: the Initial Appeal Committee while the case
+        is still at the committee, the owning Department after forwarding, and
+        College, AVP, or President once the case reaches their level. Students are
+        denied because investigation reports are internal.
+      tags: [Investigations]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          description: Case id (cuid)
+          schema: { type: string }
+      responses:
+        '200':
+          description: Investigation reports ordered by report date
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Investigation reports retrieved successfully
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InvestigationReportItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     post:
       summary: Record investigation findings and prepare report (IAC, FR-11..FR-13)
       description: >
