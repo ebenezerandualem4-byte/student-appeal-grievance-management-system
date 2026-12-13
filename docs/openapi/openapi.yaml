@@ -93,6 +93,17 @@ components:
       type: string
       enum: [EVIDENCE, INVESTIGATION_REPORT]
 
+    ReferenceItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+
     PaginationMeta:
       type: object
       required: [page, limit, totalItems, totalPages]
@@ -165,6 +176,41 @@ components:
           nullable: true
         accountStatus:
           $ref: '#/components/schemas/AccountStatus'
+
+    StudentProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        studentIdNumber:
+          type: string
+          nullable: true
+          example: '1601522'
+        fullName:
+          type: string
+          example: Student Name
+        email:
+          type: string
+          format: email
+          example: student@example.com
+        role:
+          $ref: '#/components/schemas/RoleName'
+        departmentId:
+          type: string
+          nullable: true
+        department:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        accountStatus:
+          $ref: '#/components/schemas/AccountStatus'
+        createdAt:
+          type: string
+          format: date-time
 
     CaseSummary:
       type: object
@@ -623,14 +669,30 @@ paths:
 
   /users/profile:
     get:
-      summary: View own profile (FR-04)
+      summary: View authenticated student profile (STUDENT, FR-04)
       tags: [Users]
       security: [{ cookieAuth: [] }]
       responses:
         '200':
-          description: User profile
+          description: Authenticated student profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/StudentProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     patch:
-      summary: Update permitted profile fields (FR-04)
+      summary: Update authenticated student profile (STUDENT, FR-04)
+      description: >
+        Updates permitted profile fields (fullName and/or departmentId) for the authenticated student.
+        At least one field is required, and additional/protected properties are strictly rejected.
       tags: [Users]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -639,14 +701,36 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
+              minProperties: 1
               properties:
                 fullName:
                   type: string
+                  minLength: 2
+                  maxLength: 100
                 departmentId:
                   type: string
+                  minLength: 1
       responses:
         '200':
           description: Profile updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/StudentProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /admin/users:
     get:
@@ -753,12 +837,23 @@ paths:
 
   /departments:
     get:
-      summary: List College of Computing departments (FR-05)
+      summary: List active departments (Public, FR-05)
+      description: Returns active departments ordered alphabetically by name.
       tags: [MasterData]
-      security: [{ cookieAuth: [] }]
       responses:
         '200':
-          description: List of departments
+          description: List of active departments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReferenceItem'
 
   /admin/departments:
     post:
@@ -784,12 +879,28 @@ paths:
 
   /categories:
     get:
-      summary: List 10 grievance categories (FR-06, SRS 2.3)
+      summary: List active grievance categories (FR-06, SRS 2.3)
+      description: Returns active grievance categories ordered alphabetically by name.
       tags: [MasterData]
       security: [{ cookieAuth: [] }]
       responses:
         '200':
-          description: List of grievance categories
+          description: List of active grievance categories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReferenceItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /cases:
     post:

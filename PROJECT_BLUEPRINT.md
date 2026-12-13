@@ -214,6 +214,7 @@ model Department {
   id          String  @id @default(cuid())
   name        String  @unique
   description String?
+  isActive    Boolean @default(true)
   users       User[]
   cases       Case[]
 }
@@ -250,6 +251,7 @@ model GrievanceCategory {
   id          String  @id @default(cuid())
   name        String  @unique
   description String?
+  isActive    Boolean @default(true)
   cases       Case[]
 }
 
@@ -517,15 +519,15 @@ student-appeal-grievance-management-system/
 | | `POST /api/v1/auth/login` | Public | FR-02, SDD 4.2 |
 | | `POST /api/v1/auth/logout` | Authenticated | FR-03 |
 | | `GET /api/v1/auth/me` | Authenticated | SDD 7.2 |
-| **Users** | `GET /api/v1/users/profile` | Authenticated | FR-04 |
-| | `PATCH /api/v1/users/profile` | Authenticated | FR-04 |
+| **Users** | `GET /api/v1/users/profile` | `STUDENT` | FR-04 |
+| | `PATCH /api/v1/users/profile` | `STUDENT` | FR-04 |
 | | `GET /api/v1/admin/users` | `SYSTEM_ADMIN` | FR-32 |
 | | `POST /api/v1/admin/users` | `SYSTEM_ADMIN` | FR-32, FR-33 |
 | | `PATCH /api/v1/admin/users/:id/role` | `SYSTEM_ADMIN` | FR-33 |
 | | `PATCH /api/v1/admin/users/:id/status` | `SYSTEM_ADMIN` | FR-32 |
-| **Master Data** | `GET /api/v1/departments` | Authenticated | FR-05 |
+| **Master Data** | `GET /api/v1/departments` | Public (active only) | FR-05 |
 | | `POST /api/v1/admin/departments` | `SYSTEM_ADMIN` | FR-34 |
-| | `GET /api/v1/categories` | Authenticated | FR-06, SRS 2.3 |
+| | `GET /api/v1/categories` | Authenticated (active only) | FR-06, SRS 2.3 |
 | **Cases** | `POST /api/v1/cases` | `STUDENT` | FR-07, FR-09, BR-03, BR-04 |
 | | `GET /api/v1/cases` | Authenticated (Scoped) | FR-28, SDD 6.3.3 / 6.3.6 |
 | | `GET /api/v1/cases/:id` | Owner or Assigned Authority | FR-28, FR-29, NFR-04 |
