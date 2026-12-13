@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { LogIn } from 'lucide-react';
 import { FormShell } from '@/components/forms/FormShell';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Button, Input, LoadingScreen } from '@/components/ui';
+import { Button, DbuLogo, Input, LoadingScreen } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/lib/apiClient';
 import { getDashboardPathForRole, loginUser } from '@/lib/auth';
@@ -101,16 +101,41 @@ function LoginFormContent() {
   };
 
   return (
-    <PageContainer maxWidth="sm" className="py-10 sm:py-16">
-      <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+    <PageContainer maxWidth="lg" className="py-8 sm:py-14">
+      <div className="mx-auto grid w-full max-w-4xl overflow-hidden rounded-[1.75rem] border border-slate-200 bg-surface shadow-[0_28px_80px_-40px_rgba(15,23,42,0.6)] lg:grid-cols-[0.9fr_1.1fr]">
+        <aside className="relative hidden overflow-hidden bg-[var(--auth-panel)] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-10">
+          <div className="relative">
+            <div className="mb-10 inline-flex rounded-2xl border border-white/15 bg-white/10 p-2">
+              <DbuLogo compact className="h-10 w-14" />
+            </div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-yellow-200">
+              University access
+            </p>
+            <h2 className="mt-4 font-display text-4xl font-semibold leading-tight">
+              Your voice belongs in the process.
+            </h2>
+            <p className="mt-5 max-w-xs text-sm leading-6 text-slate-300">
+              Submit, follow, and resolve academic appeals through one trusted university channel.
+            </p>
+          </div>
+          <div className="relative border-t border-white/15 pt-5 text-xs leading-5 text-slate-400">
+            <p className="font-semibold text-slate-200">Secure by design</p>
+            <p className="mt-1">Your session is protected with HTTP-only authentication cookies.</p>
+          </div>
+        </aside>
+
+        <div className="p-6 sm:p-10">
+          <div className="mb-7 text-center lg:text-left">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-8 ring-brand-50/60 lg:mx-0">
             <LogIn className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-brand-600">
+            Secure university access
+          </p>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900">
             Sign in to your account
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
+          <p className="mt-2 text-sm leading-6 text-slate-600">
             Access the Debre Berhan University Appeal &amp; Grievance Portal
           </p>
         </div>
@@ -161,7 +186,7 @@ function LoginFormContent() {
           </Button>
         </FormShell>
 
-        <p className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
+        <p className="mt-7 border-t border-slate-200/80 pt-5 text-center text-sm text-slate-600">
           New student?{' '}
           <Link
             href="/register"
@@ -170,6 +195,7 @@ function LoginFormContent() {
             Create a student account
           </Link>
         </p>
+        </div>
       </div>
     </PageContainer>
   );

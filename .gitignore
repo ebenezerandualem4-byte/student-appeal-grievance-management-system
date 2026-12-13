@@ -16,6 +16,7 @@ out/
 *.log
 npm-debug.log*
 coverage/
+/.agents
 
 # OS / Editor
 .DS_Store
