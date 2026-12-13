@@ -4,29 +4,22 @@ import jwt from 'jsonwebtoken';
 import { AccountStatus, CaseStage, CaseStatus, RoleName } from '@prisma/client';
 import type { Express } from 'express';
 
-/**
- * Mock seam 1 — the user lookup used by the REAL `authenticate` middleware.
- * The middleware verifies the `accessToken` cookie, then re-fetches the user
- * via `userModel.findById`; mocking only that keeps the tests database-free
- * while still exercising the real cookie -> JWT -> req.user path.
- */
-const { findByIdMock, createReportMock, forwardToDepartmentMock } = vi.hoisted(() => ({
-  findByIdMock: vi.fn(),
-  createReportMock: vi.fn(),
-  forwardToDepartmentMock: vi.fn(),
-}));
+const { findByIdMock, createReportMock, forwardToDepartmentMock, listInvestigationReportsMock } =
+  vi.hoisted(() => ({
+    findByIdMock: vi.fn(),
+    createReportMock: vi.fn(),
+    forwardToDepartmentMock: vi.fn(),
+    listInvestigationReportsMock: vi.fn(),
+  }));
 
 vi.mock('../../src/models/user.model', () => ({
   userModel: { findById: findByIdMock },
 }));
 
-/**
- * Mock seam 2 — the business logic. The service has its own unit tests; here we
- * assert the HTTP wiring (auth, authorization, validation, status codes).
- */
 vi.mock('../../src/services/iac-investigation.service', () => ({
   createReport: createReportMock,
   forwardToDepartment: forwardToDepartmentMock,
+  listInvestigationReports: listInvestigationReportsMock,
 }));
 
 import { ApiError } from '../../src/utils/apiError';
@@ -37,7 +30,6 @@ const caseId = 'clx1234567890abcdefghij';
 const iacUserId = 'iac-db-user';
 const JWT_SECRET = 'test-access-secret-16chars';
 
-/** Minimal rows shaped like `userModel.findById`'s select. */
 const activeIacUser = {
   id: iacUserId,
   accountStatus: AccountStatus.ACTIVE,
@@ -52,16 +44,18 @@ const activeStudentUser = {
   role: { name: RoleName.STUDENT },
 };
 
+const activeDepartmentUser = {
+  id: 'department-db-user',
+  accountStatus: AccountStatus.ACTIVE,
+  departmentId: 'dept-1',
+  role: { name: RoleName.DEPARTMENT },
+};
+
 const inactiveIacUser = {
   ...activeIacUser,
   accountStatus: AccountStatus.INACTIVE,
 };
 
-/**
- * Signs a token the same way the auth module does (same secret and payload).
- * `role` is only a claim: `authenticate` deliberately re-reads the role from
- * the database, which one of the tests relies on.
- */
 function accessTokenFor(
   userId: string,
   role: RoleName = RoleName.INITIAL_APPEAL_COMMITTEE,
@@ -76,8 +70,6 @@ function cookieFor(userId: string, role?: RoleName): string[] {
 }
 
 beforeAll(async () => {
-  // `config/env` validates on import, so the environment must be complete
-  // before the app module graph loads. Same pattern as auth.test.ts.
   process.env.NODE_ENV = 'test';
   process.env.PORT = '5000';
   process.env.CORS_ORIGIN = 'http://localhost:3000';
@@ -94,7 +86,6 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // Default: the token resolves to an active IAC user in the (mocked) database.
   findByIdMock.mockResolvedValue(activeIacUser);
 });
 
@@ -302,5 +293,101 @@ describe('POST /api/v1/cases/:id/forward-to-department', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('INVALID_STATE_TRANSITION');
+  });
+});
+
+describe('GET /api/v1/cases/:id/investigation-reports', () => {
+  const url = `/api/v1/cases/${caseId}/investigation-reports`;
+
+  const reports = [
+    {
+      id: 'report-1',
+      caseId,
+      preparedById: iacUserId,
+      summary: 'Summary',
+      findings: 'Findings',
+      reportDate: '2026-01-01T00:00:00.000Z',
+    },
+  ];
+
+  it('returns 200 with the reports for the IAC', async () => {
+    listInvestigationReportsMock.mockResolvedValue(reports);
+
+    const res = await request(app).get(url).set('Cookie', cookieFor(iacUserId));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      success: true,
+      message: 'Investigation reports retrieved successfully',
+      data: reports,
+    });
+    expect(listInvestigationReportsMock).toHaveBeenCalledWith(
+      {
+        id: iacUserId,
+        role: RoleName.INITIAL_APPEAL_COMMITTEE,
+        departmentId: null,
+      },
+      caseId,
+    );
+  });
+
+  it('returns 200 for a department user', async () => {
+    findByIdMock.mockResolvedValue(activeDepartmentUser);
+    listInvestigationReportsMock.mockResolvedValue(reports);
+
+    const res = await request(app)
+      .get(url)
+      .set('Cookie', cookieFor('department-db-user', RoleName.DEPARTMENT));
+
+    expect(res.status).toBe(200);
+    expect(listInvestigationReportsMock).toHaveBeenCalledWith(
+      {
+        id: 'department-db-user',
+        role: RoleName.DEPARTMENT,
+        departmentId: 'dept-1',
+      },
+      caseId,
+    );
+  });
+
+  it('returns 403 for a student without calling the service', async () => {
+    findByIdMock.mockResolvedValue(activeStudentUser);
+
+    const res = await request(app)
+      .get(url)
+      .set('Cookie', cookieFor('student-db-user', RoleName.STUDENT));
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
+    expect(listInvestigationReportsMock).not.toHaveBeenCalled();
+  });
+
+  it('returns 401 when the accessToken cookie is missing', async () => {
+    const res = await request(app).get(url);
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+    expect(listInvestigationReportsMock).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 when the case id is not a cuid', async () => {
+    const res = await request(app)
+      .get('/api/v1/cases/not-a-cuid/investigation-reports')
+      .set('Cookie', cookieFor(iacUserId));
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(listInvestigationReportsMock).not.toHaveBeenCalled();
+  });
+
+  it('propagates a 403 from the service', async () => {
+    listInvestigationReportsMock.mockRejectedValue(
+      new ApiError(403, 'FORBIDDEN', 'You do not have permission to view this case.'),
+    );
+
+    const res = await request(app).get(url).set('Cookie', cookieFor(iacUserId));
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
   });
 });

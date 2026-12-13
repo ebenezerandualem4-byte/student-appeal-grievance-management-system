@@ -1,6 +1,7 @@
 import { CaseStage, CaseStatus, RoleName } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
+import { canAccessCase } from './authorization.service';
 import { ApiError } from '../utils/apiError';
 import type { CreateInvestigationReportInput } from '../validators/iac-investigation.validator';
 
@@ -226,5 +227,47 @@ export async function forwardToDepartment(
       departmentName,
       reportCount,
     };
+  });
+}
+
+export async function listInvestigationReports(actor: AuthActor, caseId: string) {
+  if (actor.role === RoleName.STUDENT) {
+    throw new ApiError(
+      403,
+      'FORBIDDEN',
+      'You do not have permission to view investigation reports.',
+    );
+  }
+
+  const caseRecord = await prisma.case.findUnique({
+    where: { id: caseId },
+    select: {
+      id: true,
+      studentId: true,
+      departmentId: true,
+      currentStatus: true,
+      currentLevel: true,
+    },
+  });
+
+  if (!caseRecord) {
+    throw new ApiError(404, 'CASE_NOT_FOUND', 'Case not found.');
+  }
+
+  if (!canAccessCase(actor, caseRecord)) {
+    throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to view this case.');
+  }
+
+  return prisma.investigationReport.findMany({
+    where: { caseId },
+    orderBy: { reportDate: 'asc' },
+    select: {
+      id: true,
+      caseId: true,
+      preparedById: true,
+      summary: true,
+      findings: true,
+      reportDate: true,
+    },
   });
 }

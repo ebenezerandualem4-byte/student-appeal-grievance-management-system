@@ -17,13 +17,19 @@ const { prismaMock, txMock } = vi.hoisted(() => {
     txMock,
     prismaMock: {
       $transaction: vi.fn(),
+      case: { findUnique: vi.fn() },
+      investigationReport: { findMany: vi.fn() },
     },
   };
 });
 
 vi.mock('../../src/config/prisma', () => ({ prisma: prismaMock }));
 
-import { createReport, forwardToDepartment } from '../../src/services/iac-investigation.service';
+import {
+  createReport,
+  forwardToDepartment,
+  listInvestigationReports,
+} from '../../src/services/iac-investigation.service';
 
 const iacActor = {
   id: 'iac-user-1',
@@ -34,6 +40,20 @@ const iacActor = {
 const studentActor = {
   id: 'student-user-1',
   role: RoleName.STUDENT,
+  departmentId: null,
+};
+
+const departmentId = 'dept-1';
+
+const departmentActor = {
+  id: 'department-user-1',
+  role: RoleName.DEPARTMENT,
+  departmentId,
+};
+
+const collegeActor = {
+  id: 'college-user-1',
+  role: RoleName.COLLEGE,
   departmentId: null,
 };
 
@@ -294,5 +314,102 @@ describe('forwardToDepartment', () => {
         message: `Your case ${caseNumber} (${caseTitle}) has been forwarded to the ${departmentName} for review.`,
       },
     });
+  });
+});
+
+describe('listInvestigationReports', () => {
+  const forwardedCase = {
+    id: caseId,
+    studentId,
+    departmentId,
+    currentStatus: CaseStatus.FORWARDED_TO_DEPARTMENT,
+    currentLevel: CaseStage.DEPARTMENT,
+  };
+
+  it('rejects a student with 403 without touching the database', async () => {
+    await expect(listInvestigationReports(studentActor, caseId)).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+
+    expect(prismaMock.case.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.investigationReport.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when the case does not exist', async () => {
+    prismaMock.case.findUnique.mockResolvedValue(null);
+
+    await expect(listInvestigationReports(iacActor, caseId)).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'CASE_NOT_FOUND',
+    });
+
+    expect(prismaMock.investigationReport.findMany).not.toHaveBeenCalled();
+  });
+
+  it('lets the IAC read reports while the case is still at the committee', async () => {
+    const reports = [{ id: 'report-1' }];
+    prismaMock.case.findUnique.mockResolvedValue(baseCase);
+    prismaMock.investigationReport.findMany.mockResolvedValue(reports);
+
+    const result = await listInvestigationReports(iacActor, caseId);
+
+    expect(result).toBe(reports);
+    expect(prismaMock.investigationReport.findMany).toHaveBeenCalledWith({
+      where: { caseId },
+      orderBy: { reportDate: 'asc' },
+      select: {
+        id: true,
+        caseId: true,
+        preparedById: true,
+        summary: true,
+        findings: true,
+        reportDate: true,
+      },
+    });
+  });
+
+  it('rejects a department user before the case is forwarded', async () => {
+    prismaMock.case.findUnique.mockResolvedValue(baseCase);
+
+    await expect(listInvestigationReports(departmentActor, caseId)).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+
+    expect(prismaMock.investigationReport.findMany).not.toHaveBeenCalled();
+  });
+
+  it('lets the owning department read reports after forwarding', async () => {
+    prismaMock.case.findUnique.mockResolvedValue(forwardedCase);
+    prismaMock.investigationReport.findMany.mockResolvedValue([]);
+
+    await expect(listInvestigationReports(departmentActor, caseId)).resolves.toEqual([]);
+  });
+
+  it('rejects a department outside the case department', async () => {
+    prismaMock.case.findUnique.mockResolvedValue(forwardedCase);
+
+    await expect(
+      listInvestigationReports({ ...departmentActor, departmentId: 'dept-2' }, caseId),
+    ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+  });
+
+  it('lets College read reports only once the case reaches College', async () => {
+    prismaMock.case.findUnique.mockResolvedValue(forwardedCase);
+
+    await expect(listInvestigationReports(collegeActor, caseId)).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+
+    prismaMock.case.findUnique.mockResolvedValue({
+      ...forwardedCase,
+      currentLevel: CaseStage.COLLEGE,
+      currentStatus: CaseStatus.ESCALATED_TO_COLLEGE,
+    });
+    prismaMock.investigationReport.findMany.mockResolvedValue([]);
+
+    await expect(listInvestigationReports(collegeActor, caseId)).resolves.toEqual([]);
   });
 });
