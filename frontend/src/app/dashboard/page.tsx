@@ -37,7 +37,7 @@ export default function DashboardPage() {
       description={`Signed in as ${roleLabel} (${user.email})`}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 bg-surface p-5 shadow-xs">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
@@ -64,10 +64,10 @@ export default function DashboardPage() {
           <>
             <Link
               href="/cases/new"
-              className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/30"
+              className="group rounded-xl border border-slate-200 bg-surface p-5 shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/30"
             >
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">
                   <FilePlus2 className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
@@ -83,7 +83,7 @@ export default function DashboardPage() {
 
             <Link
               href="/profile"
-              className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/30"
+              className="group rounded-xl border border-slate-200 bg-surface p-5 shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/30"
             >
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
@@ -105,10 +105,10 @@ export default function DashboardPage() {
         {user.role === 'SYSTEM_ADMIN' && (
           <Link
             href="/users"
-            className="group rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/30"
+            className="group rounded-xl border border-slate-200 bg-surface p-5 shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/30"
           >
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]">
                 <Users className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
@@ -124,7 +124,7 @@ export default function DashboardPage() {
         )}
 
         {user.role !== 'STUDENT' && user.role !== 'SYSTEM_ADMIN' && (
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="rounded-xl border border-slate-200 bg-surface p-5 shadow-xs">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
                 <FolderKanban className="h-5 w-5" aria-hidden="true" />
