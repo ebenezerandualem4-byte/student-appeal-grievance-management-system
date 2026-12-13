@@ -79,6 +79,7 @@ model Department {
   id          String  @id @default(cuid())
   name        String  @unique
   description String?
+  isActive    Boolean @default(true)
   users       User[]
   cases       Case[]
 }
@@ -115,6 +116,7 @@ model GrievanceCategory {
   id          String  @id @default(cuid())
   name        String  @unique
   description String?
+  isActive    Boolean @default(true)
   cases       Case[]
 }
 
