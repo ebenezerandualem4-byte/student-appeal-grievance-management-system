@@ -23,6 +23,7 @@ export const STAFF_ROLES: Role[] = [
 export function roleHome(role: Role): string {
   if (role === "STUDENT") return "/dashboard";
   if (role === "SYSTEM_ADMIN") return "/admin/dashboard";
+  if (role === "INITIAL_APPEAL_COMMITTEE") return "/staff/iac";
   return "/staff/dashboard";
 }
 
