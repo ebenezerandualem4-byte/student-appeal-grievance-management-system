@@ -357,6 +357,10 @@ paths:
   /auth/register:
     post:
       summary: Student self-registration (FR-01)
+      description: >
+        Registers a new student account. Always assigns the STUDENT role regardless
+        of request payload (extra fields such as role are rejected). Sets HTTP-only
+        accessToken (15m) and refreshToken (7d) cookies. Rate-limited (10 req / 15 min).
       tags: [Auth]
       requestBody:
         required: true
@@ -365,6 +369,7 @@ paths:
             schema:
               type: object
               required: [studentIdNumber, fullName, email, departmentId, password]
+              additionalProperties: false
               properties:
                 studentIdNumber:
                   type: string
@@ -383,13 +388,30 @@ paths:
                   minLength: 8
       responses:
         '201':
-          description: Student registered and cookies set
+          description: Student registered and HTTP-only auth cookies set
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Duplicate email or studentIdNumber
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many registration attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /auth/login:
     post:
       summary: Authenticate user and set HTTP-only JWT cookies (FR-02)
+      description: >
+        Authenticates students or admin-provisioned staff/authority users.
+        Returns a generic 401 error on invalid credentials without revealing
+        whether the email exists. Sets HttpOnly, SameSite=Lax (Secure in production)
+        accessToken (15m) and refreshToken (7d) cookies. Rate-limited (10 req / 15 min).
       tags: [Auth]
       requestBody:
         required: true
@@ -398,6 +420,7 @@ paths:
             schema:
               type: object
               required: [email, password]
+              additionalProperties: false
               properties:
                 email:
                   type: string
@@ -408,11 +431,17 @@ paths:
                   example: StrongPass@123
       responses:
         '200':
-          description: Authenticated successfully
+          description: Authenticated successfully and HTTP-only cookies set
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Too many login attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /auth/logout:
     post:
