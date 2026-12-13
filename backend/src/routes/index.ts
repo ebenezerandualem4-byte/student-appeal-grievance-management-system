@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { env } from '../config/env';
 import authRouter from './auth.routes';
+import iacInvestigationRouter from './iac-investigation.route';
 
 const router = Router();
 
@@ -17,5 +18,6 @@ router.get('/health', (_req, res) => {
 });
 
 router.use('/auth', authRouter);
+router.use(iacInvestigationRouter);
 
 export default router;
