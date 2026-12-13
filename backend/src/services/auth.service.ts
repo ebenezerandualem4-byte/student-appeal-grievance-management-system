@@ -1,5 +1,6 @@
 import { AccountStatus, RoleName } from '@prisma/client';
 import { userModel } from '../models/user.model';
+import { referenceService } from './reference.service';
 import { ApiError } from '../utils/apiError';
 import { hashPassword, verifyPassword } from '../utils/password';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../utils/jwt';
@@ -58,10 +59,7 @@ export const authService = {
       );
     }
 
-    const department = await userModel.findDepartmentById(input.departmentId);
-    if (!department) {
-      throw new ApiError(400, 'INVALID_DEPARTMENT', 'Selected department does not exist');
-    }
+    const department = await referenceService.assertActiveDepartment(input.departmentId);
 
     const studentRole = await userModel.findRoleByName(RoleName.STUDENT);
     if (!studentRole) {
