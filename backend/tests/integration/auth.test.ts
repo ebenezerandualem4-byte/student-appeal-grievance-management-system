@@ -1,0 +1,267 @@
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+import request from 'supertest';
+import type { Express } from 'express';
+import { AccountStatus, RoleName } from '@prisma/client';
+
+// In-memory mock store for Prisma User / Role / Department
+interface MockUserRecord {
+  id: string;
+  studentIdNumber: string | null;
+  fullName: string;
+  email: string;
+  passwordHash: string;
+  accountStatus: AccountStatus;
+  roleId: string;
+  departmentId: string | null;
+  createdAt: Date;
+  role: { name: RoleName };
+}
+
+const mockUsers: MockUserRecord[] = [];
+const mockDepartments = [
+  { id: 'dept-se', name: 'Software Engineering', description: 'SE Department', isActive: true },
+  {
+    id: 'dept-inactive',
+    name: 'Archived Department',
+    description: 'Inactive Department',
+    isActive: false,
+  },
+];
+const mockRoles = [
+  { id: 'role-student', name: RoleName.STUDENT },
+  { id: 'role-admin', name: RoleName.SYSTEM_ADMIN },
+];
+
+vi.mock('../../src/config/prisma', () => ({
+  prisma: {
+    user: {
+      findUnique: vi.fn(
+        async ({ where }: { where: { id?: string; email?: string; studentIdNumber?: string } }) => {
+          if (where.email) {
+            return mockUsers.find((u) => u.email === where.email) ?? null;
+          }
+          if (where.id) {
+            return mockUsers.find((u) => u.id === where.id) ?? null;
+          }
+          if (where.studentIdNumber) {
+            return mockUsers.find((u) => u.studentIdNumber === where.studentIdNumber) ?? null;
+          }
+          return null;
+        },
+      ),
+      create: vi.fn(
+        async ({
+          data,
+        }: {
+          data: {
+            studentIdNumber: string;
+            fullName: string;
+            email: string;
+            passwordHash: string;
+            roleId: string;
+            departmentId: string;
+          };
+        }) => {
+          const role = mockRoles.find((r) => r.id === data.roleId) ?? mockRoles[0]!;
+          const created: MockUserRecord = {
+            id: `user-${mockUsers.length + 1}`,
+            studentIdNumber: data.studentIdNumber,
+            fullName: data.fullName,
+            email: data.email,
+            passwordHash: data.passwordHash,
+            accountStatus: AccountStatus.ACTIVE,
+            roleId: data.roleId,
+            departmentId: data.departmentId,
+            createdAt: new Date(),
+            role: { name: role.name },
+          };
+          mockUsers.push(created);
+          return created;
+        },
+      ),
+    },
+    department: {
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+        return mockDepartments.find((d) => d.id === where.id) ?? null;
+      }),
+    },
+    role: {
+      findUnique: vi.fn(async ({ where }: { where: { name: RoleName } }) => {
+        return mockRoles.find((r) => r.name === where.name) ?? null;
+      }),
+    },
+    $disconnect: vi.fn(),
+  },
+}));
+
+let app: Express;
+
+beforeAll(async () => {
+  process.env.NODE_ENV = 'test';
+  process.env.PORT = '5000';
+  process.env.CORS_ORIGIN = 'http://localhost:3000';
+  process.env.DATABASE_URL = 'postgresql://postgres:test@localhost:6543/postgres?pgbouncer=true';
+  process.env.DIRECT_URL = 'postgresql://postgres:test@localhost:5432/postgres';
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+  process.env.SUPABASE_STORAGE_BUCKET = 'case-documents';
+  process.env.JWT_ACCESS_SECRET = 'test-access-secret-16chars';
+  process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-16chars';
+
+  const mod = await import('../../src/app');
+  app = mod.default;
+});
+
+beforeEach(() => {
+  mockUsers.length = 0;
+});
+
+describe('Auth & Registration (Issue 04)', () => {
+  const validStudent = {
+    studentIdNumber: '1601522',
+    fullName: 'Altaseb Chernet',
+    email: 'altaseb.chernet@dbu.edu.et',
+    departmentId: 'dept-se',
+    password: 'StrongPassword123!',
+  };
+
+  it('registers a student, hashes password, sets HttpOnly cookies, and omits passwordHash', async () => {
+    const res = await request(app).post('/api/v1/auth/register').send(validStudent);
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.role).toBe(RoleName.STUDENT);
+    expect(res.body.data.email).toBe(validStudent.email);
+    expect(res.body.data.passwordHash).toBeUndefined();
+
+    // Password stored only as hash
+    expect(mockUsers[0]?.passwordHash).toBeDefined();
+    expect(mockUsers[0]?.passwordHash).not.toBe(validStudent.password);
+    expect(mockUsers[0]?.passwordHash.startsWith('$2')).toBe(true);
+
+    // Cookies must be HttpOnly
+    const cookies = res.headers['set-cookie'] as unknown as string[];
+    expect(cookies.some((c) => c.startsWith('accessToken=') && c.includes('HttpOnly'))).toBe(true);
+    expect(cookies.some((c) => c.startsWith('refreshToken=') && c.includes('HttpOnly'))).toBe(true);
+  });
+
+  it('rejects attempts to pass role/authority during public registration', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, role: 'SYSTEM_ADMIN' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects duplicate email or studentIdNumber with 409', async () => {
+    await request(app).post('/api/v1/auth/register').send(validStudent);
+
+    const dupEmail = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, studentIdNumber: '1601999' });
+    expect(dupEmail.status).toBe(409);
+    expect(dupEmail.body.error.code).toBe('DUPLICATE_ACCOUNT');
+
+    const dupId = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, email: 'other@dbu.edu.et' });
+    expect(dupId.status).toBe(409);
+    expect(dupId.body.error.code).toBe('DUPLICATE_ACCOUNT');
+  });
+
+  it('rejects nonexistent or inactive department during registration without creating a user', async () => {
+    const missingDept = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, departmentId: 'nonexistent-dept' });
+    expect(missingDept.status).toBe(400);
+    expect(missingDept.body.error.code).toBe('INVALID_DEPARTMENT');
+    expect(missingDept.body.error.message).toBe(
+      'Selected department does not exist or is inactive',
+    );
+
+    const inactiveDept = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, departmentId: 'dept-inactive' });
+    expect(inactiveDept.status).toBe(400);
+    expect(inactiveDept.body.error.code).toBe('INVALID_DEPARTMENT');
+    expect(inactiveDept.body.error.message).toBe(
+      'Selected department does not exist or is inactive',
+    );
+    expect(mockUsers).toHaveLength(0);
+  });
+
+  it('logs in with valid credentials and returns generic 401 for wrong password or unknown email', async () => {
+    await request(app).post('/api/v1/auth/register').send(validStudent);
+
+    const validLogin = await request(app).post('/api/v1/auth/login').send({
+      email: validStudent.email,
+      password: validStudent.password,
+    });
+    expect(validLogin.status).toBe(200);
+    expect(validLogin.body.data.passwordHash).toBeUndefined();
+
+    const wrongPassword = await request(app).post('/api/v1/auth/login').send({
+      email: validStudent.email,
+      password: 'WrongPassword!',
+    });
+    const unknownEmail = await request(app).post('/api/v1/auth/login').send({
+      email: 'nobody@dbu.edu.et',
+      password: validStudent.password,
+    });
+
+    expect(wrongPassword.status).toBe(401);
+    expect(unknownEmail.status).toBe(401);
+    expect(wrongPassword.body.error.message).toBe('Invalid email or password');
+    expect(unknownEmail.body.error.message).toBe('Invalid email or password');
+  });
+
+  it('accesses /auth/me with valid cookie, refreshes session, and clears cookies on logout', async () => {
+    const regRes = await request(app).post('/api/v1/auth/register').send(validStudent);
+    const cookies = regRes.headers['set-cookie'] as unknown as string[];
+
+    const meRes = await request(app).get('/api/v1/auth/me').set('Cookie', cookies);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.email).toBe(validStudent.email);
+
+    const refreshRes = await request(app).post('/api/v1/auth/refresh').set('Cookie', cookies);
+    expect(refreshRes.status).toBe(200);
+
+    const logoutRes = await request(app).post('/api/v1/auth/logout').set('Cookie', cookies);
+    expect(logoutRes.status).toBe(200);
+    const cleared = logoutRes.headers['set-cookie'] as unknown as string[];
+    expect(cleared.some((c) => c.startsWith('accessToken=;'))).toBe(true);
+    expect(cleared.some((c) => c.startsWith('refreshToken=;'))).toBe(true);
+  });
+
+  it('rejects missing, invalid, or expired tokens on protected routes and enforces RBAC', async () => {
+    const noToken = await request(app).get('/api/v1/auth/me');
+    expect(noToken.status).toBe(401);
+
+    const badToken = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', ['accessToken=invalid.jwt.token']);
+    expect(badToken.status).toBe(401);
+
+    const regRes = await request(app).post('/api/v1/auth/register').send(validStudent);
+    const cookies = regRes.headers['set-cookie'] as unknown as string[];
+
+    const express = (await import('express')).default;
+    const cookieParser = (await import('cookie-parser')).default;
+    const { authenticate } = await import('../../src/middlewares/authenticate');
+    const { authorize } = await import('../../src/middlewares/authorize');
+    const { errorHandler } = await import('../../src/middlewares/errorHandler');
+
+    const rbacApp = express();
+    rbacApp.use(cookieParser());
+    rbacApp.get('/admin-only', authenticate, authorize(RoleName.SYSTEM_ADMIN), (_req, res) => {
+      res.status(200).json({ success: true });
+    });
+    rbacApp.use(errorHandler);
+
+    const forbidden = await request(rbacApp).get('/admin-only').set('Cookie', cookies);
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body.error.code).toBe('FORBIDDEN');
+  });
+});

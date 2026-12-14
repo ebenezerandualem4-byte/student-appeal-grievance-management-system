@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { env } from '../config/env';
 import { authenticate } from '../middlewares/authenticate';
 import {
@@ -10,6 +10,9 @@ import {
   downloadDocumentHandler,
   uploadEvidenceHandler,
 } from '../controllers/document.controller';
+import authRouter from './auth.routes';
+import referenceRouter from './reference.routes';
+import userRouter from './user.routes';
 
 const router = Router();
 
@@ -25,6 +28,12 @@ router.get('/health', (_req, res) => {
   });
 });
 
+// Authentication, user, and reference routes
+router.use('/auth', authRouter);
+router.use('/users', userRouter);
+router.use(referenceRouter);
+
+// Issue 09: Private evidence upload
 router.post(
   '/cases/:caseId/documents',
   authenticate,
@@ -41,6 +50,7 @@ router.post(
   uploadEvidenceHandler,
 );
 
+// Issue 09: Authorized document download
 router.get(
   '/documents/:docId/download',
   authenticate,

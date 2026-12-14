@@ -93,6 +93,17 @@ components:
       type: string
       enum: [EVIDENCE, INVESTIGATION_REPORT]
 
+    ReferenceItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+
     PaginationMeta:
       type: object
       required: [page, limit, totalItems, totalPages]
@@ -165,6 +176,41 @@ components:
           nullable: true
         accountStatus:
           $ref: '#/components/schemas/AccountStatus'
+
+    StudentProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        studentIdNumber:
+          type: string
+          nullable: true
+          example: '1601522'
+        fullName:
+          type: string
+          example: Student Name
+        email:
+          type: string
+          format: email
+          example: student@example.com
+        role:
+          $ref: '#/components/schemas/RoleName'
+        departmentId:
+          type: string
+          nullable: true
+        department:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        accountStatus:
+          $ref: '#/components/schemas/AccountStatus'
+        createdAt:
+          type: string
+          format: date-time
 
     CaseSummary:
       type: object
@@ -326,6 +372,10 @@ paths:
   /auth/register:
     post:
       summary: Student self-registration (FR-01)
+      description: >
+        Registers a new student account. Always assigns the STUDENT role regardless
+        of request payload (extra fields such as role are rejected). Sets HTTP-only
+        accessToken (15m) and refreshToken (7d) cookies. Rate-limited (10 req / 15 min).
       tags: [Auth]
       requestBody:
         required: true
@@ -334,6 +384,7 @@ paths:
             schema:
               type: object
               required: [studentIdNumber, fullName, email, departmentId, password]
+              additionalProperties: false
               properties:
                 studentIdNumber:
                   type: string
@@ -352,13 +403,30 @@ paths:
                   minLength: 8
       responses:
         '201':
-          description: Student registered and cookies set
+          description: Student registered and HTTP-only auth cookies set
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Duplicate email or studentIdNumber
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many registration attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /auth/login:
     post:
       summary: Authenticate user and set HTTP-only JWT cookies (FR-02)
+      description: >
+        Authenticates students or admin-provisioned staff/authority users.
+        Returns a generic 401 error on invalid credentials without revealing
+        whether the email exists. Sets HttpOnly, SameSite=Lax (Secure in production)
+        accessToken (15m) and refreshToken (7d) cookies. Rate-limited (10 req / 15 min).
       tags: [Auth]
       requestBody:
         required: true
@@ -367,6 +435,7 @@ paths:
             schema:
               type: object
               required: [email, password]
+              additionalProperties: false
               properties:
                 email:
                   type: string
@@ -377,11 +446,17 @@ paths:
                   example: StrongPass@123
       responses:
         '200':
-          description: Authenticated successfully
+          description: Authenticated successfully and HTTP-only cookies set
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Too many login attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /auth/logout:
     post:
@@ -424,14 +499,30 @@ paths:
 
   /users/profile:
     get:
-      summary: View own profile (FR-04)
+      summary: View authenticated student profile (STUDENT, FR-04)
       tags: [Users]
       security: [{ cookieAuth: [] }]
       responses:
         '200':
-          description: User profile
+          description: Authenticated student profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/StudentProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     patch:
-      summary: Update permitted profile fields (FR-04)
+      summary: Update authenticated student profile (STUDENT, FR-04)
+      description: >
+        Updates permitted profile fields (fullName and/or departmentId) for the authenticated student.
+        At least one field is required, and additional/protected properties are strictly rejected.
       tags: [Users]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -440,14 +531,36 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
+              minProperties: 1
               properties:
                 fullName:
                   type: string
+                  minLength: 2
+                  maxLength: 100
                 departmentId:
                   type: string
+                  minLength: 1
       responses:
         '200':
           description: Profile updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/StudentProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /admin/users:
     get:
@@ -554,12 +667,23 @@ paths:
 
   /departments:
     get:
-      summary: List College of Computing departments (FR-05)
+      summary: List active departments (Public, FR-05)
+      description: Returns active departments ordered alphabetically by name.
       tags: [MasterData]
-      security: [{ cookieAuth: [] }]
       responses:
         '200':
-          description: List of departments
+          description: List of active departments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReferenceItem'
 
   /admin/departments:
     post:
@@ -585,12 +709,28 @@ paths:
 
   /categories:
     get:
-      summary: List 10 grievance categories (FR-06, SRS 2.3)
+      summary: List active grievance categories (FR-06, SRS 2.3)
+      description: Returns active grievance categories ordered alphabetically by name.
       tags: [MasterData]
       security: [{ cookieAuth: [] }]
       responses:
         '200':
-          description: List of grievance categories
+          description: List of active grievance categories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReferenceItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /cases:
     post:

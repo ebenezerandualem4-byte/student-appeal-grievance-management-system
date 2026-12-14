@@ -1,7 +1,8 @@
-import { NextFunction, Request, RequestHandler, Response } from 'express';
+﻿import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { prisma } from '../config/prisma';
 import {
   canAccessCase,
+  canAccessNotification,
   canDownloadDocument,
 } from '../services/authorization.service';
 import { ApiError } from '../utils/apiError';
@@ -11,6 +12,9 @@ function getParam(req: Request, paramKey: string): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+/**
+ * Verifies the authenticated user is authorized to access the target Case.
+ */
 export function authorizeCaseAccess(paramKey = 'id'): RequestHandler {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -49,6 +53,9 @@ export function authorizeCaseAccess(paramKey = 'id'): RequestHandler {
   };
 }
 
+/**
+ * Verifies the authenticated user is authorized to download a Document.
+ */
 export function authorizeDocumentAccess(paramKey = 'docId'): RequestHandler {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -88,6 +95,45 @@ export function authorizeDocumentAccess(paramKey = 'docId'): RequestHandler {
           403,
           'FORBIDDEN',
           'You do not have permission to access this document',
+        );
+      }
+
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+/**
+ * Verifies the authenticated user owns the target Notification.
+ */
+export function authorizeNotificationAccess(paramKey = 'id'): RequestHandler {
+  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.user) {
+        throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+
+      const notificationId = getParam(req, paramKey);
+      if (!notificationId) {
+        throw new ApiError(400, 'BAD_REQUEST', 'Notification ID is required');
+      }
+
+      const notification = await prisma.notification.findUnique({
+        where: { id: notificationId },
+        select: { id: true, userId: true },
+      });
+
+      if (!notification) {
+        throw new ApiError(404, 'NOTIFICATION_NOT_FOUND', 'Notification not found');
+      }
+
+      if (!canAccessNotification(req.user, notification)) {
+        throw new ApiError(
+          403,
+          'FORBIDDEN',
+          'You do not have permission to access this notification',
         );
       }
 

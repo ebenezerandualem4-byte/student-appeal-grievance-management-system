@@ -32,18 +32,18 @@ export function PageContainer({
 }: PageContainerProps) {
   return (
     <div
-      className={`mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 ${maxWidthClasses[maxWidth]} ${className}`}
+      className={`mx-auto w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-8 ${maxWidthClasses[maxWidth]} ${className}`}
     >
       {(title || description || actions) && (
-        <header className="mb-6 flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <header className="mb-8 flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             {title && (
-              <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
                 {title}
               </h1>
             )}
             {description && (
-              <p className="mt-1 text-sm text-slate-600">{description}</p>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{description}</p>
             )}
           </div>
           {actions && (
