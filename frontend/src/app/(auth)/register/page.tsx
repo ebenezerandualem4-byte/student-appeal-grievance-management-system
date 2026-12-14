@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserPlus } from 'lucide-react';
 import { FormShell } from '@/components/forms/FormShell';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Button, DbuLogo, Input } from '@/components/ui';
+import { Alert, Button, Input, Select } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/lib/apiClient';
 import {
   getDashboardPathForRole,
+  getDepartments,
   registerStudent,
 } from '@/lib/auth';
 import {
@@ -18,7 +19,7 @@ import {
   RegisterFormValues,
   validateRegisterForm,
 } from '@/lib/validators/auth';
-import type { UserSummary } from '@/types/auth';
+import type { Department, UserSummary } from '@/types/auth';
 
 function extractUser(data: unknown): UserSummary | null {
   if (!data || typeof data !== 'object') return null;
@@ -32,7 +33,7 @@ function extractUser(data: unknown): UserSummary | null {
 function getRegistrationErrorMessage(error: ApiClientError): string {
   switch (error.code) {
     case 'INVALID_DEPARTMENT':
-      return 'Registration cannot continue because this department is not configured. Please use a valid department ID provided by the university administrator.';
+      return 'The selected department is no longer active. Please choose an active department and try again.';
     case 'DUPLICATE_ACCOUNT':
       return 'An account with this email address or student ID already exists. Try signing in instead.';
     case 'NETWORK_ERROR':
@@ -60,6 +61,38 @@ export default function RegisterPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [isLoadingDepartments, setIsLoadingDepartments] = useState(true);
+  const [departmentLoadError, setDepartmentLoadError] = useState<string | null>(
+    null,
+  );
+  const [departmentLoadAttempt, setDepartmentLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    let isCurrent = true;
+    setIsLoadingDepartments(true);
+    setDepartmentLoadError(null);
+
+    getDepartments()
+      .then((response) => {
+        if (isCurrent) setDepartments(response.data);
+      })
+      .catch((error: unknown) => {
+        if (!isCurrent) return;
+        setDepartmentLoadError(
+          error instanceof ApiClientError
+            ? error.message
+            : 'Could not load active departments. Please try again.',
+        );
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoadingDepartments(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [departmentLoadAttempt]);
 
   const handleFieldChange =
     (field: keyof RegisterFormValues) =>
@@ -80,6 +113,13 @@ export default function RegisterPage() {
     const validationErrors = validateRegisterForm(values);
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
+      return;
+    }
+
+    if (!departments.some((department) => department.id === values.departmentId)) {
+      setFieldErrors({
+        departmentId: 'Please select an active department from the list.',
+      });
       return;
     }
 
@@ -129,23 +169,36 @@ export default function RegisterPage() {
     <PageContainer maxWidth="xl" className="py-8 sm:py-12">
       <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[1.75rem] border border-slate-200 bg-surface shadow-[0_28px_80px_-40px_rgba(15,23,42,0.6)] lg:grid-cols-[0.82fr_1.18fr]">
         <aside className="relative hidden overflow-hidden bg-[var(--auth-panel)] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-10">
+          <div
+            className="absolute -right-20 -top-20 h-56 w-56 rounded-full border border-white/10"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full border border-white/10"
+            aria-hidden="true"
+          />
+
           <div className="relative">
-            <div className="mb-10 inline-flex rounded-2xl border border-white/15 bg-white/10 p-2">
-              <DbuLogo compact className="h-10 w-14" />
-            </div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-yellow-200">
+            <p className="mb-4 text-xs font-bold uppercase tracking-[0.24em] text-white/75">
               Student registration
             </p>
-            <h2 className="mt-4 font-display text-4xl font-semibold leading-tight">
-              Start with a clear record.
+            <h2 className="max-w-sm font-display text-4xl font-semibold leading-tight text-white">
+              Create your university account
             </h2>
-            <p className="mt-5 max-w-xs text-sm leading-6 text-slate-300">
-              Create your account once, then keep every appeal update and response in view.
+            <p className="mt-5 max-w-xs text-sm leading-6 text-white/75">
+              Register once to submit student appeals and keep every update and response in one place.
             </p>
-          </div>
-          <div className="relative border-t border-white/15 pt-5 text-xs leading-5 text-slate-400">
-            <p className="font-semibold text-slate-200">For DBU students</p>
-            <p className="mt-1">Use your university details so your account can be matched correctly.</p>
+
+            <div className="mt-8 grid grid-cols-2 gap-6">
+              <div className="border-t border-white/30 pt-4">
+                <p className="font-display text-xl font-bold text-white">Submit</p>
+                <p className="mt-1 text-xs leading-5 text-white/70">File academic appeals clearly</p>
+              </div>
+              <div className="border-t border-white/30 pt-4">
+                <p className="font-display text-xl font-bold text-white">Track</p>
+                <p className="mt-1 text-xs leading-5 text-white/70">Follow progress and decisions</p>
+              </div>
+            </div>
           </div>
         </aside>
 
@@ -154,15 +207,9 @@ export default function RegisterPage() {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-8 ring-brand-50/60 lg:mx-0">
             <UserPlus className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-brand-600">
-            Student registration
-          </p>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--foreground)]">
             Student Registration
           </h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Create your College of Computing student account to submit and track appeals
-          </p>
         </div>
 
         <FormShell
@@ -212,16 +259,54 @@ export default function RegisterPage() {
             disabled={isSubmitting}
           />
 
-          <Input
+          {departmentLoadError && (
+            <Alert variant="error" title="Departments unavailable">
+              <p>{departmentLoadError}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() =>
+                  setDepartmentLoadAttempt((attempt) => attempt + 1)
+                }
+              >
+                Retry
+              </Button>
+            </Alert>
+          )}
+
+          <Select
             label="Department"
             name="departmentId"
-            placeholder="Enter your department ID"
-            hint="Enter the ID of a department already configured by the university administrator."
+            placeholder={
+              isLoadingDepartments
+                ? 'Loading departments...'
+                : departments.length === 0
+                  ? 'No active departments available'
+                  : 'Select your department'
+            }
+            hint={
+              departments.length === 0 &&
+              !isLoadingDepartments &&
+              !departmentLoadError
+                ? 'Registration is unavailable until an active department is configured.'
+                : undefined
+            }
             required
+            options={departments.map((department) => ({
+              value: department.id,
+              label: department.name,
+            }))}
             value={values.departmentId}
             onChange={handleFieldChange('departmentId')}
             error={fieldErrors.departmentId}
-            disabled={isSubmitting}
+            disabled={
+              isSubmitting ||
+              isLoadingDepartments ||
+              departments.length === 0 ||
+              Boolean(departmentLoadError)
+            }
           />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
