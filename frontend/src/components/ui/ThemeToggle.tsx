@@ -47,7 +47,7 @@ export function ThemeToggle() {
       aria-pressed={isDark}
       title={label}
       onClick={toggleTheme}
-      className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-on-brand transition-colors hover:bg-on-brand/10"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-[var(--foreground)] transition-colors hover:bg-black/5"
     >
       <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       <span className="sr-only">{label}</span>

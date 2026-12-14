@@ -3,25 +3,45 @@
 @theme {
   --font-sans: Lato, Inter, ui-sans-serif, system-ui, sans-serif;
   --font-display: "EB Garamond", Georgia, serif;
-  --color-brand-50: #e9f9fb;
-  --color-brand-100: #d3f1f5;
-  --color-brand-200: #a8e3ea;
-  --color-brand-400: #39b5c5;
-  --color-brand-500: #168fa3;
-  --color-brand-600: #0b7285;
-  --color-brand-700: #075d6d;
-  --color-brand-800: #064c59;
-  --color-brand-900: #063c47;
-  --color-brand-header: #0b7285;
-  --color-brand-solid: #0b7285;
-  --color-brand-action: #0b7285;
-  --color-brand-action-hover: #075d6d;
-  --color-gold-500: #d6ad32;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.3125rem;
+  --text-2xl: 1.5625rem;
+  --text-3xl: 1.9375rem;
+  --color-primary: #47b8f5;
+  --color-primary-dark: #3a5576;
+  --color-secondary: #64748b;
+  --color-accent: #f7c948;
+  --color-success: #16875f;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --color-info: #1877a5;
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --color-text-inverse: #ffffff;
+  --color-brand-50: #eff9ff;
+  --color-brand-100: #dff3ff;
+  --color-brand-200: #b8e6fb;
+  --color-brand-400: #77c9f7;
+  --color-brand-500: #47b8f5;
+  --color-brand-600: #168ed1;
+  --color-brand-700: #1172a8;
+  --color-brand-800: #155b81;
+  --color-brand-900: #143e57;
+  --color-brand-header: #168ed1;
+  --color-brand-solid: #168ed1;
+  --color-brand-action: #168ed1;
+  --color-brand-action-hover: #1172a8;
+  --color-gold-500: #f7c948;
   --color-on-brand: #ffffff;
   --color-on-warning-strong: #ffffff;
   --color-surface: #ffffff;
-  --color-page: #f3fbfc;
-  --color-ink: #0a0a0a;
+  --color-surface-raised: #ffffff;
+  --color-page: #f5f9fc;
+  --color-ink: #0f172a;
+  --color-border: #dbe7f0;
   --color-neutral-50: #f8fafc;
   --color-neutral-100: #f1f5f9;
   --color-neutral-200: #e2e8f0;
@@ -66,33 +86,52 @@
 :root {
   color-scheme: light;
   --background: var(--color-page);
-  --foreground: var(--color-neutral-900);
+  --foreground: var(--color-text);
   --focus-color: var(--color-brand-600);
-  --auth-panel: #0b7285;
+  --auth-panel: #168ed1;
+  --status-info-bg: #eff9ff;
+  --status-info-fg: #1877a5;
   --status-success-bg: #ecfdf5;
-  --status-success-fg: #047857;
+  --status-success-fg: #16875f;
   --status-warning-bg: #fffbeb;
   --status-warning-fg: #b45309;
+  --status-danger-bg: #fef2f2;
+  --status-danger-fg: #b91c1c;
+  --selection-bg: var(--color-brand-200);
+  --selection-fg: var(--color-text);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-brand-50: #172f42;
-  --color-brand-100: #1d4054;
-  --color-brand-200: #2b6078;
-  --color-brand-400: #7dc5e6;
-  --color-brand-500: #267da7;
-  --color-brand-600: #8bd1ef;
-  --color-brand-700: #a8dff1;
-  --color-brand-800: #c3e6f4;
-  --color-brand-header: #020617;
-  --color-brand-solid: #0c4a6e;
-  --color-brand-action: #0369a1;
-  --color-brand-action-hover: #0284c7;
-  --color-gold-500: #f0cc75;
-  --color-ink: #f8fafc;
-  --color-surface: #182333;
-  --color-page: #0d1522;
+  --color-primary: #3a5576;
+  --color-secondary: #7890aa;
+  --color-accent: #f7d974;
+  --color-success: #54c79a;
+  --color-warning: #f2c66d;
+  --color-danger: #f87171;
+  --color-info: #73bde1;
+  --color-text: #f7fafc;
+  --color-text-muted: #aab8ca;
+  --color-text-inverse: #ffffff;
+  --color-brand-50: #1a2a3a;
+  --color-brand-100: #22384b;
+  --color-brand-200: #304d65;
+  --color-brand-400: #8ab4d2;
+  --color-brand-500: #3a5576;
+  --color-brand-600: #89a8c6;
+  --color-brand-700: #b1c9df;
+  --color-brand-800: #d1dfeb;
+  --color-brand-900: #edf4f8;
+  --color-brand-header: #17283a;
+  --color-brand-solid: #3a5576;
+  --color-brand-action: #3a5576;
+  --color-brand-action-hover: #4d6d91;
+  --color-gold-500: #f7d974;
+  --color-ink: #f7fafc;
+  --color-surface: #1b2a3a;
+  --color-surface-raised: #223448;
+  --color-page: #101b28;
+  --color-border: #314358;
   --color-neutral-50: #111a28;
   --color-neutral-100: #182333;
   --color-neutral-200: #263447;
@@ -108,13 +147,19 @@
   --color-danger-700: #fca5a5;
   --color-danger-900: #fee2e2;
   --background: var(--color-page);
-  --foreground: var(--color-neutral-900);
-  --focus-color: #7dd3fc;
-  --auth-panel: #020617;
+  --foreground: var(--color-text);
+  --focus-color: #89a8c6;
+  --auth-panel: #17283a;
+  --status-info-bg: #17283a;
+  --status-info-fg: #73bde1;
   --status-success-bg: #052e2b;
-  --status-success-fg: #6ee7b7;
+  --status-success-fg: #54c79a;
   --status-warning-bg: #422006;
-  --status-warning-fg: #fcd34d;
+  --status-warning-fg: #f2c66d;
+  --status-danger-bg: #450a0a;
+  --status-danger-fg: #fca5a5;
+  --selection-bg: #304d65;
+  --selection-fg: #f7fafc;
 }
 
 html {
@@ -138,8 +183,8 @@ input {
 }
 
 ::selection {
-  background: var(--color-brand-200);
-  color: var(--color-neutral-900);
+  background: var(--selection-bg);
+  color: var(--selection-fg);
 }
 
 :focus-visible {
@@ -148,27 +193,27 @@ input {
 }
 
 .sagms-alert-info {
-  border-color: #bae6fd;
-  background: #f0f9ff;
-  color: #082f49;
+  border-color: #b8e6fb;
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
 }
 
 .sagms-alert-success {
   border-color: #a7f3d0;
-  background: #ecfdf5;
-  color: #064e3b;
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
 }
 
 .sagms-alert-warning {
   border-color: #fde68a;
-  background: #fffbeb;
-  color: #78350f;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
 }
 
 .sagms-alert-error {
   border-color: #fecaca;
-  background: #fef2f2;
-  color: #7f1d1d;
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
 }
 
 :root[data-theme='dark'] .sagms-alert-info {
@@ -193,6 +238,30 @@ input {
   border-color: #b91c1c;
   background: #450a0a;
   color: #fecaca;
+}
+
+:root[data-theme='dark'] .text-slate-300 {
+  color: var(--color-neutral-700);
+}
+
+:root[data-theme='dark'] .text-slate-400 {
+  color: var(--color-neutral-600);
+}
+
+:root[data-theme='dark'] .text-slate-500 {
+  color: var(--color-neutral-600);
+}
+
+:root[data-theme='dark'] .text-slate-600 {
+  color: var(--color-neutral-700);
+}
+
+:root[data-theme='dark'] .text-slate-700 {
+  color: var(--color-neutral-800);
+}
+
+:root[data-theme='dark'] .text-slate-900 {
+  color: var(--color-neutral-900);
 }
 
 @media (prefers-reduced-motion: reduce) {
