@@ -130,4 +130,18 @@ describe('Document Validator', () => {
       code: 'INVALID_FILE_CONTENT',
     });
   });
+
+  it('rejects an extension that does not match the declared MIME type', async () => {
+    const file = createFile(
+      Buffer.from('%PDF-1.7\n'),
+      'application/pdf',
+    );
+    file.originalname = 'evidence.txt';
+
+    await expect(
+      validateDocumentFile(file),
+    ).rejects.toMatchObject({
+      code: 'FILE_EXTENSION_MISMATCH',
+    });
+  });
 });

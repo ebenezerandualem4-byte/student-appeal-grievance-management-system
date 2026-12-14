@@ -38,9 +38,18 @@ describe('Document Download Service', () => {
 
     mocks.findDocument.mockResolvedValue({
       id: 'document-123',
+      documentType: 'EVIDENCE',
+      uploadedById: 'user-123',
       fileName: 'evidence.pdf',
       storagePath: 'case-123/file-123.pdf',
       mimeType: 'application/pdf',
+      case: {
+        id: 'case-123',
+        studentId: 'user-123',
+        departmentId: 'department-123',
+        currentStatus: 'SUBMITTED',
+        currentLevel: 'INITIAL_APPEAL_COMMITTEE',
+      },
     });
 
     mocks.createSignedUrl.mockResolvedValue({
@@ -58,9 +67,20 @@ describe('Document Download Service', () => {
       where: { id: 'document-123' },
       select: {
         id: true,
+        documentType: true,
+        uploadedById: true,
         fileName: true,
         storagePath: true,
         mimeType: true,
+        case: {
+          select: {
+            id: true,
+            studentId: true,
+            departmentId: true,
+            currentStatus: true,
+            currentLevel: true,
+          },
+        },
       },
     });
 
