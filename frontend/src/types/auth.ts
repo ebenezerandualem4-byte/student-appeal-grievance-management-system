@@ -22,7 +22,6 @@ export interface UserSummary {
 export interface Department {
   id: string;
   name: string;
-  code: string;
   description?: string | null;
 }
 
@@ -59,4 +58,12 @@ export interface RegisterStudentPayload {
   email: string;
   departmentId: string;
   password: string;
+}
+
+export interface StudentProfile extends UserSummary {
+  department: {
+    id: string;
+    name: string;
+  } | null;
+  createdAt: string;
 }

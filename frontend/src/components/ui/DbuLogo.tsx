@@ -1,7 +1,6 @@
 'use client';
 
 import Image from 'next/image';
-import { Scale } from 'lucide-react';
 import { useState } from 'react';
 
 export interface DbuLogoProps {
@@ -19,9 +18,9 @@ export function DbuLogo({ className = '', compact = false }: DbuLogoProps) {
     return (
       <span
         aria-label="Debre Berhan University logo"
-        className={`inline-flex items-center justify-center rounded-lg bg-brand-action text-on-brand ${compact ? 'h-9 w-11' : 'h-16 w-24'} ${className}`}
+        className={`inline-flex items-center justify-center rounded-lg border border-white/20 bg-brand-action font-display font-bold text-on-brand ${compact ? 'h-9 w-11 text-xs' : 'h-16 w-24 text-lg'} ${className}`}
       >
-        <Scale className={compact ? 'h-5 w-5' : 'h-7 w-7'} aria-hidden="true" />
+        DBU
       </span>
     );
   }
