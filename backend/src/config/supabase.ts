@@ -15,3 +15,27 @@ export const supabase = createClient(
     },
   },
 );
+
+export async function verifyPrivateStorageBucket(): Promise<void> {
+  const { data, error } = await supabase.storage.listBuckets();
+
+  if (error) {
+    throw new Error('Unable to verify the private evidence storage bucket.');
+  }
+
+  const bucket = data?.find(
+    (candidate) => candidate.name === env.SUPABASE_STORAGE_BUCKET,
+  );
+
+  if (!bucket) {
+    throw new Error(
+      `Supabase Storage bucket "${env.SUPABASE_STORAGE_BUCKET}" does not exist. Configure it manually in the Supabase dashboard.`,
+    );
+  }
+
+  if (bucket.public) {
+    throw new Error(
+      `Supabase Storage bucket "${env.SUPABASE_STORAGE_BUCKET}" must be private.`,
+    );
+  }
+}

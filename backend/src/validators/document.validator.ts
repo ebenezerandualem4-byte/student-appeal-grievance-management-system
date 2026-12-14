@@ -70,6 +70,27 @@ export async function validateDocumentFile(
     );
   }
 
+  const originalExtension = file.originalname
+    .toLowerCase()
+    .match(/\.[^.]+$/)?.[0];
+  const expectedExtension =
+    EXPECTED_TYPES[file.mimetype as AllowedMimeType].extension;
+  const allowedExtensions =
+    expectedExtension === 'jpg'
+      ? ['.jpg', '.jpeg']
+      : [`.${expectedExtension}`];
+
+  if (
+    !originalExtension ||
+    !allowedExtensions.includes(originalExtension)
+  ) {
+    throw new ApiError(
+      400,
+      'FILE_EXTENSION_MISMATCH',
+      'The file extension does not match its declared MIME type.',
+    );
+  }
+
   // Detect the actual file type from its binary content.
   let detected;
 
