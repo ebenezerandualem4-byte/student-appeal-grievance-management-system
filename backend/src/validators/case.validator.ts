@@ -3,8 +3,8 @@ import { z } from 'zod';
 
 export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._-]{8,128}$/;
 
-export const idempotencyKeySchema = z
-  .string({ required_error: 'Idempotency-Key header is required' })
+export const idempotencyKeySchema = z.string({ error: 'Idempotency-Key header is required' })
+
   .trim()
   .min(8, 'Idempotency-Key header must be at least 8 characters')
   .max(128, 'Idempotency-Key header must be at most 128 characters')
