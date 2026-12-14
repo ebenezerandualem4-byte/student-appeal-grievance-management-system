@@ -4,6 +4,9 @@
   "private": true,
   "description": "Backend API (Express + Prisma + TypeScript MVC) for Student Appeal & Grievance Management System",
   "main": "dist/server.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
