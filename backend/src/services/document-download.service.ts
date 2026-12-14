@@ -1,4 +1,4 @@
-
+﻿
 import { prisma } from '../config/prisma';
 import { supabase } from '../config/supabase';
 import { env } from '../config/env';
@@ -10,7 +10,7 @@ const SIGNED_URL_EXPIRY_SECONDS = 60;
 
 export async function createDocumentDownloadUrl(
   documentId: string,
-  user?: AuthenticatedUser,
+  user: AuthenticatedUser,
 ) {
   const document = await prisma.document.findUnique({
     where: { id: documentId },
@@ -41,7 +41,7 @@ export async function createDocumentDownloadUrl(
     );
   }
 
-  if (user && !canDownloadDocument(user, document)) {
+  if (!canDownloadDocument(user, document)) {
     throw new ApiError(
       403,
       'FORBIDDEN',
@@ -75,3 +75,4 @@ export async function createDocumentDownloadUrl(
     expiresInSeconds: SIGNED_URL_EXPIRY_SECONDS,
   };
 }
+
