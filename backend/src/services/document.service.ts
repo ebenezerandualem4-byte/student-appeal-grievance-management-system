@@ -39,7 +39,7 @@ export async function uploadDocument(
 
   const safeFileName = path
     .basename(input.file.originalname.replace(/\\/g, '/'))
-    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/[\u0000-\u001F\u007F]/g, '') // eslint-disable-line no-control-regex
     .trim()
     .slice(0, 255);
 
