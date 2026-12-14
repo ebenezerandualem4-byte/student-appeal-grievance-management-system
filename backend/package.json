@@ -52,6 +52,7 @@
     "@typescript-eslint/eslint-plugin": "^8.26.1",
     "@typescript-eslint/parser": "^8.26.1",
     "eslint": "^8.57.1",
+    "isexe": "^4.0.0",
     "prettier": "^3.5.3",
     "prisma": "^6.5.0",
     "supertest": "^7.0.0",
