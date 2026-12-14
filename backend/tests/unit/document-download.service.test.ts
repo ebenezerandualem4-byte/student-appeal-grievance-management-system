@@ -1,4 +1,5 @@
-
+﻿import { RoleName } from '@prisma/client';
+import type { AuthenticatedUser } from '../../src/types/express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -32,6 +33,18 @@ vi.mock('../../src/config/env', () => ({
 
 import { createDocumentDownloadUrl } from '../../src/services/document-download.service';
 
+const studentUser: AuthenticatedUser = {
+  id: 'user-123',
+  role: RoleName.STUDENT,
+  departmentId: null,
+};
+
+const anotherStudent: AuthenticatedUser = {
+  id: 'another-user',
+  role: RoleName.STUDENT,
+  departmentId: null,
+};
+
 describe('Document Download Service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -60,8 +73,11 @@ describe('Document Download Service', () => {
     });
   });
 
-  it('generates a signed download URL valid for 60 seconds', async () => {
-    const result = await createDocumentDownloadUrl('document-123');
+  it('generates a signed download URL for an authorized student', async () => {
+    const result = await createDocumentDownloadUrl(
+      'document-123',
+      studentUser,
+    );
 
     expect(mocks.findDocument).toHaveBeenCalledWith({
       where: { id: 'document-123' },
@@ -99,11 +115,49 @@ describe('Document Download Service', () => {
     });
   });
 
+  it('rejects a student who does not own the case', async () => {
+    await expect(
+      createDocumentDownloadUrl('document-123', anotherStudent),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+
+    expect(mocks.createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('prevents students from downloading investigation reports', async () => {
+    mocks.findDocument.mockResolvedValue({
+      id: 'document-123',
+      documentType: 'INVESTIGATION_REPORT',
+      uploadedById: 'user-123',
+      fileName: 'investigation-report.pdf',
+      storagePath: 'case-123/report-123.pdf',
+      mimeType: 'application/pdf',
+      case: {
+        id: 'case-123',
+        studentId: 'user-123',
+        departmentId: 'department-123',
+        currentStatus: 'SUBMITTED',
+        currentLevel: 'INITIAL_APPEAL_COMMITTEE',
+      },
+    });
+
+    await expect(
+      createDocumentDownloadUrl('document-123', studentUser),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+
+    expect(mocks.createSignedUrl).not.toHaveBeenCalled();
+  });
+
   it('rejects when the document does not exist', async () => {
     mocks.findDocument.mockResolvedValue(null);
 
     await expect(
-      createDocumentDownloadUrl('missing-document'),
+      createDocumentDownloadUrl('missing-document', studentUser),
     ).rejects.toMatchObject({
       statusCode: 404,
       code: 'DOCUMENT_NOT_FOUND',
@@ -119,7 +173,7 @@ describe('Document Download Service', () => {
     });
 
     await expect(
-      createDocumentDownloadUrl('document-123'),
+      createDocumentDownloadUrl('document-123', studentUser),
     ).rejects.toMatchObject({
       statusCode: 500,
       code: 'DOCUMENT_DOWNLOAD_FAILED',
