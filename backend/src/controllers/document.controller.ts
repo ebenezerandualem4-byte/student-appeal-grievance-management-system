@@ -17,7 +17,8 @@ export async function uploadEvidenceHandler(
       throw new ApiError(400, 'INVALID_FILE', 'A valid file is required');
     }
 
-    const caseId = req.params.caseId;
+    const caseParam = req.params.caseId;
+    const caseId = Array.isArray(caseParam) ? caseParam[0] : caseParam;
     if (!caseId) {
       throw new ApiError(400, 'BAD_REQUEST', 'Case ID is required');
     }
@@ -47,7 +48,8 @@ export async function downloadDocumentHandler(
       throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
     }
 
-    const docId = req.params.docId;
+    const docParam = req.params.docId;
+    const docId = Array.isArray(docParam) ? docParam[0] : docParam;
     if (!docId) {
       throw new ApiError(400, 'BAD_REQUEST', 'Document ID is required');
     }

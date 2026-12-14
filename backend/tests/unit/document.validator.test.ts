@@ -6,11 +6,18 @@ function createFile(
   buffer: Buffer,
   mimetype: string,
 ): Express.Multer.File {
+  const extension =
+    mimetype === 'application/pdf'
+      ? 'pdf'
+      : mimetype === 'image/jpeg'
+        ? 'jpg'
+        : 'png';
+
   return {
     buffer,
     size: buffer.length,
     mimetype,
-    originalname: 'evidence',
+    originalname: `evidence.${extension}`,
   } as Express.Multer.File;
 }
 
