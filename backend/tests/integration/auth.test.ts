@@ -18,7 +18,15 @@ interface MockUserRecord {
 }
 
 const mockUsers: MockUserRecord[] = [];
-const mockDepartments = [{ id: 'dept-se', name: 'Software Engineering' }];
+const mockDepartments = [
+  { id: 'dept-se', name: 'Software Engineering', description: 'SE Department', isActive: true },
+  {
+    id: 'dept-inactive',
+    name: 'Archived Department',
+    description: 'Inactive Department',
+    isActive: false,
+  },
+];
 const mockRoles = [
   { id: 'role-student', name: RoleName.STUDENT },
   { id: 'role-admin', name: RoleName.SYSTEM_ADMIN },
@@ -27,18 +35,20 @@ const mockRoles = [
 vi.mock('../../src/config/prisma', () => ({
   prisma: {
     user: {
-      findUnique: vi.fn(async ({ where }: { where: { id?: string; email?: string; studentIdNumber?: string } }) => {
-        if (where.email) {
-          return mockUsers.find((u) => u.email === where.email) ?? null;
-        }
-        if (where.id) {
-          return mockUsers.find((u) => u.id === where.id) ?? null;
-        }
-        if (where.studentIdNumber) {
-          return mockUsers.find((u) => u.studentIdNumber === where.studentIdNumber) ?? null;
-        }
-        return null;
-      }),
+      findUnique: vi.fn(
+        async ({ where }: { where: { id?: string; email?: string; studentIdNumber?: string } }) => {
+          if (where.email) {
+            return mockUsers.find((u) => u.email === where.email) ?? null;
+          }
+          if (where.id) {
+            return mockUsers.find((u) => u.id === where.id) ?? null;
+          }
+          if (where.studentIdNumber) {
+            return mockUsers.find((u) => u.studentIdNumber === where.studentIdNumber) ?? null;
+          }
+          return null;
+        },
+      ),
       create: vi.fn(
         async ({
           data,
@@ -159,6 +169,27 @@ describe('Auth & Registration (Issue 04)', () => {
       .send({ ...validStudent, email: 'other@dbu.edu.et' });
     expect(dupId.status).toBe(409);
     expect(dupId.body.error.code).toBe('DUPLICATE_ACCOUNT');
+  });
+
+  it('rejects nonexistent or inactive department during registration without creating a user', async () => {
+    const missingDept = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, departmentId: 'nonexistent-dept' });
+    expect(missingDept.status).toBe(400);
+    expect(missingDept.body.error.code).toBe('INVALID_DEPARTMENT');
+    expect(missingDept.body.error.message).toBe(
+      'Selected department does not exist or is inactive',
+    );
+
+    const inactiveDept = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, departmentId: 'dept-inactive' });
+    expect(inactiveDept.status).toBe(400);
+    expect(inactiveDept.body.error.code).toBe('INVALID_DEPARTMENT');
+    expect(inactiveDept.body.error.message).toBe(
+      'Selected department does not exist or is inactive',
+    );
+    expect(mockUsers).toHaveLength(0);
   });
 
   it('logs in with valid credentials and returns generic 401 for wrong password or unknown email', async () => {
