@@ -4,6 +4,7 @@ import type {
   LoginPayload,
   RegisterStudentPayload,
   RoleName,
+  StudentProfile,
   UserSummary,
 } from '@/types/auth';
 
@@ -66,6 +67,22 @@ export async function logoutUser() {
 export async function getCurrentUser() {
   return apiClient<UserSummary>('/auth/me', {
     method: 'GET',
+  });
+}
+
+export async function getStudentProfile() {
+  return apiClient<StudentProfile>('/users/profile', {
+    method: 'GET',
+  });
+}
+
+export async function updateStudentProfile(payload: {
+  fullName?: string;
+  departmentId?: string;
+}) {
+  return apiClient<StudentProfile>('/users/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
   });
 }
 
