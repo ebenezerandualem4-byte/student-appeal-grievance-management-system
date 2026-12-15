@@ -1,11 +1,19 @@
 import { apiClient } from '@/lib/apiClient';
 import type {
+  CaseDetail,
+  CaseListItem,
+  CaseListMeta,
   CaseSubmissionPayload,
   GrievanceCategory,
   SignedDocumentDownload,
   SubmittedCase,
   UploadedEvidence,
 } from '@/types/case';
+
+export interface ListCasesResult {
+  items: CaseListItem[];
+  meta: CaseListMeta;
+}
 
 export async function getGrievanceCategories() {
   return apiClient<GrievanceCategory[]>('/categories', {
@@ -21,6 +29,29 @@ export async function submitStudentCase(
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(payload),
+  });
+}
+
+export async function listStudentCases(page = 1, limit = 10, status?: string) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  if (status) params.set('status', status);
+
+  const response = await apiClient<CaseListItem[]>(`/cases?${params.toString()}`, {
+    method: 'GET',
+  });
+
+  return {
+    items: response.data,
+    meta: (response as typeof response & { meta: CaseListMeta }).meta,
+  } satisfies ListCasesResult;
+}
+
+export async function getStudentCaseDetail(caseId: string) {
+  return apiClient<CaseDetail>(`/cases/${encodeURIComponent(caseId)}`, {
+    method: 'GET',
   });
 }
 
