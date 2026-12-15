@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { env } from '../config/env';
 import authRouter from './auth.routes';
+import caseRouter from './case.routes';
+import documentRouter from './document.routes';
 import referenceRouter from './reference.routes';
 import userRouter from './user.routes';
-import caseRouter from './case.route';
 import iacInvestigationRouter from './iac-investigation.route';
 
 const router = Router();
@@ -22,8 +23,9 @@ router.get('/health', (_req, res) => {
 
 router.use('/auth', authRouter);
 router.use('/users', userRouter);
+router.use('/cases', caseRouter);
+router.use('/documents', documentRouter);
 router.use(referenceRouter);
-router.use(caseRouter);
 router.use(iacInvestigationRouter);
 
 export default router;

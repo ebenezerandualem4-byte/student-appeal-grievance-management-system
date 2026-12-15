@@ -151,7 +151,7 @@ components:
             details:
               type: array
               items:
-                $ref: '#/components/schemas/ErrorDetail'
+                $ref: "#/components/schemas/ErrorDetail"
 
     UserSummary:
       type: object
@@ -161,7 +161,7 @@ components:
         studentIdNumber:
           type: string
           nullable: true
-          example: '1601522'
+          example: "1601522"
         fullName:
           type: string
           example: Altaseb Chernet
@@ -170,12 +170,12 @@ components:
           format: email
           example: altaseb.chernet@dbu.edu.et
         role:
-          $ref: '#/components/schemas/RoleName'
+          $ref: "#/components/schemas/RoleName"
         departmentId:
           type: string
           nullable: true
         accountStatus:
-          $ref: '#/components/schemas/AccountStatus'
+          $ref: "#/components/schemas/AccountStatus"
 
     StudentProfile:
       type: object
@@ -185,7 +185,7 @@ components:
         studentIdNumber:
           type: string
           nullable: true
-          example: '1601522'
+          example: "1601522"
         fullName:
           type: string
           example: Student Name
@@ -194,7 +194,7 @@ components:
           format: email
           example: student@example.com
         role:
-          $ref: '#/components/schemas/RoleName'
+          $ref: "#/components/schemas/RoleName"
         departmentId:
           type: string
           nullable: true
@@ -207,7 +207,7 @@ components:
             name:
               type: string
         accountStatus:
-          $ref: '#/components/schemas/AccountStatus'
+          $ref: "#/components/schemas/AccountStatus"
         createdAt:
           type: string
           format: date-time
@@ -226,9 +226,9 @@ components:
         description:
           type: string
         currentStatus:
-          $ref: '#/components/schemas/CaseStatus'
+          $ref: "#/components/schemas/CaseStatus"
         currentLevel:
-          $ref: '#/components/schemas/CaseStage'
+          $ref: "#/components/schemas/CaseStage"
         departmentId:
           type: string
         categoryId:
@@ -388,7 +388,7 @@ components:
         caseId:
           type: string
         documentType:
-          $ref: '#/components/schemas/DocumentType'
+          $ref: "#/components/schemas/DocumentType"
         fileName:
           type: string
           example: grade-sheet.pdf
@@ -452,9 +452,9 @@ components:
         caseId:
           type: string
         authorityLevel:
-          $ref: '#/components/schemas/AuthorityLevel'
+          $ref: "#/components/schemas/AuthorityLevel"
         outcome:
-          $ref: '#/components/schemas/DecisionOutcome'
+          $ref: "#/components/schemas/DecisionOutcome"
         description:
           type: string
         recommendation:
@@ -472,10 +472,10 @@ components:
         activityDescription:
           type: string
         previousStatus:
-          $ref: '#/components/schemas/CaseStatus'
+          $ref: "#/components/schemas/CaseStatus"
           nullable: true
         newStatus:
-          $ref: '#/components/schemas/CaseStatus'
+          $ref: "#/components/schemas/CaseStatus"
         activityDate:
           type: string
           format: date-time
@@ -504,31 +504,57 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: "#/components/schemas/ErrorResponse"
     Unauthorized:
       description: Missing or invalid authentication cookie
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: "#/components/schemas/ErrorResponse"
     Forbidden:
       description: Insufficient role or scope permissions
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: "#/components/schemas/ErrorResponse"
     NotFound:
       description: Resource not found
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: "#/components/schemas/ErrorResponse"
+
     Conflict:
-      description: Invalid workflow state transition (wrong stage, status, or missing prerequisite)
+      description: Resource, idempotency, or invalid workflow-state conflict
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/ErrorResponse'
+            $ref: "#/components/schemas/ErrorResponse"
+
+    PayloadTooLarge:
+      description: Uploaded file exceeds maximum allowed size (10 MB)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    UnsupportedMediaType:
+      description: Unsupported or mismatched file type/signature
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    BadGateway:
+      description: Upstream storage operation failed (STORAGE_UPLOAD_FAILED, STORAGE_URL_FAILED)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
 
 paths:
   /health:
@@ -536,7 +562,7 @@ paths:
       summary: Service health check
       tags: [Health]
       responses:
-        '200':
+        "200":
           description: Backend is running
 
   /auth/register:
@@ -553,12 +579,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [studentIdNumber, fullName, email, departmentId, password]
+              required:
+                [studentIdNumber, fullName, email, departmentId, password]
               additionalProperties: false
               properties:
                 studentIdNumber:
                   type: string
-                  example: '1601522'
+                  example: "1601522"
                 fullName:
                   type: string
                   example: Altaseb Chernet
@@ -572,22 +599,22 @@ paths:
                   type: string
                   minLength: 8
       responses:
-        '201':
+        "201":
           description: Student registered and HTTP-only auth cookies set
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '409':
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
           description: Duplicate email or studentIdNumber
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '429':
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
           description: Too many registration attempts
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   /auth/login:
     post:
@@ -615,18 +642,18 @@ paths:
                   type: string
                   example: StrongPass@123
       responses:
-        '200':
+        "200":
           description: Authenticated successfully and HTTP-only cookies set
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '429':
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
           description: Too many login attempts
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   /auth/logout:
     post:
@@ -634,7 +661,7 @@ paths:
       tags: [Auth]
       security: [{ cookieAuth: [] }]
       responses:
-        '200':
+        "200":
           description: Logged out
 
   /auth/refresh:
@@ -642,10 +669,10 @@ paths:
       summary: Rotate accessToken using refreshToken cookie
       tags: [Auth]
       responses:
-        '200':
+        "200":
           description: Token refreshed
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /auth/me:
     get:
@@ -653,7 +680,7 @@ paths:
       tags: [Auth]
       security: [{ cookieAuth: [] }]
       responses:
-        '200':
+        "200":
           description: Current user profile
           content:
             application/json:
@@ -663,9 +690,9 @@ paths:
                   success:
                     type: boolean
                   data:
-                    $ref: '#/components/schemas/UserSummary'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+                    $ref: "#/components/schemas/UserSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /users/profile:
     get:
@@ -673,7 +700,7 @@ paths:
       tags: [Users]
       security: [{ cookieAuth: [] }]
       responses:
-        '200':
+        "200":
           description: Authenticated student profile
           content:
             application/json:
@@ -683,11 +710,11 @@ paths:
                   success:
                     type: boolean
                   data:
-                    $ref: '#/components/schemas/StudentProfile'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                    $ref: "#/components/schemas/StudentProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     patch:
       summary: Update authenticated student profile (STUDENT, FR-04)
       description: >
@@ -712,7 +739,7 @@ paths:
                   type: string
                   minLength: 1
       responses:
-        '200':
+        "200":
           description: Profile updated
           content:
             application/json:
@@ -724,13 +751,13 @@ paths:
                   message:
                     type: string
                   data:
-                    $ref: '#/components/schemas/StudentProfile'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                    $ref: "#/components/schemas/StudentProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /admin/users:
     get:
@@ -747,12 +774,12 @@ paths:
         - in: query
           name: role
           schema:
-            $ref: '#/components/schemas/RoleName'
+            $ref: "#/components/schemas/RoleName"
       responses:
-        '200':
+        "200":
           description: Paginated list of users
-        '403':
-          $ref: '#/components/responses/Forbidden'
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       summary: Create staff/authority user account (SYSTEM_ADMIN, FR-32, FR-33)
       tags: [Users]
@@ -774,15 +801,15 @@ paths:
                   type: string
                   minLength: 8
                 role:
-                  $ref: '#/components/schemas/RoleName'
+                  $ref: "#/components/schemas/RoleName"
                 departmentId:
                   type: string
                   nullable: true
       responses:
-        '201':
+        "201":
           description: Staff account created
-        '403':
-          $ref: '#/components/responses/Forbidden'
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /admin/users/{id}/role:
     patch:
@@ -803,12 +830,12 @@ paths:
               required: [role]
               properties:
                 role:
-                  $ref: '#/components/schemas/RoleName'
+                  $ref: "#/components/schemas/RoleName"
                 departmentId:
                   type: string
                   nullable: true
       responses:
-        '200':
+        "200":
           description: Role updated
 
   /admin/users/{id}/status:
@@ -830,9 +857,9 @@ paths:
               required: [accountStatus]
               properties:
                 accountStatus:
-                  $ref: '#/components/schemas/AccountStatus'
+                  $ref: "#/components/schemas/AccountStatus"
       responses:
-        '200':
+        "200":
           description: Account status updated
 
   /departments:
@@ -841,7 +868,7 @@ paths:
       description: Returns active departments ordered alphabetically by name.
       tags: [MasterData]
       responses:
-        '200':
+        "200":
           description: List of active departments
           content:
             application/json:
@@ -853,7 +880,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/ReferenceItem'
+                      $ref: "#/components/schemas/ReferenceItem"
 
   /admin/departments:
     post:
@@ -874,7 +901,7 @@ paths:
                 description:
                   type: string
       responses:
-        '201':
+        "201":
           description: Department created
 
   /categories:
@@ -884,7 +911,7 @@ paths:
       tags: [MasterData]
       security: [{ cookieAuth: [] }]
       responses:
-        '200':
+        "200":
           description: List of active grievance categories
           content:
             application/json:
@@ -896,40 +923,88 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/ReferenceItem'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                      $ref: "#/components/schemas/ReferenceItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /cases:
     post:
       summary: Submit a new appeal or grievance (STUDENT, FR-07, FR-09)
+      description: >
+        Submits a new student appeal or grievance with departmentId, categoryId, and description.
+        Requires an Idempotency-Key header scoped to the authenticated student.
+        The server derives Case.title from the trimmed description (max 80 characters),
+        assigns studentId from the authenticated session, generates a unique DBU-COC-YYYY-XXXX
+        caseNumber, sets initial status SUBMITTED and stage INITIAL_APPEAL_COMMITTEE, and
+        atomically records the initial CaseHistory entry.
       tags: [Cases]
       security: [{ cookieAuth: [] }]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          description: Client-generated idempotency key (reused on retries of the same submission)
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            pattern: "^[A-Za-z0-9._-]{8,128}$"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [departmentId, categoryId, title, description]
+              additionalProperties: false
+              required: [departmentId, categoryId, description]
               properties:
                 departmentId:
                   type: string
+                  minLength: 1
                 categoryId:
                   type: string
-                title:
-                  type: string
-                  minLength: 5
+                  minLength: 1
                 description:
                   type: string
                   minLength: 20
+                  maxLength: 5000
       responses:
-        '201':
+        "200":
+          description: Existing case returned for an idempotent replay
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/CaseSummary"
+        "201":
           description: Case created with unique caseNumber
-        '400':
-          $ref: '#/components/responses/BadRequest'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/CaseSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
     get:
       summary: List cases scoped to current user role & department (FR-28)
       description: >
@@ -950,9 +1025,9 @@ paths:
         - in: query
           name: status
           schema:
-            $ref: '#/components/schemas/CaseStatus'
+            $ref: "#/components/schemas/CaseStatus"
       responses:
-        '200':
+        "200":
           description: Paginated list of cases scoped to the authenticated user
           content:
             application/json:
@@ -966,15 +1041,15 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/CaseListItem'
+                      $ref: "#/components/schemas/CaseListItem"
                   meta:
-                    $ref: '#/components/schemas/PaginationMeta'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                    $ref: "#/components/schemas/PaginationMeta"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /cases/{id}:
     get:
@@ -987,7 +1062,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200':
+        "200":
           description: Case details scoped to the authenticated user
           content:
             application/json:
@@ -999,13 +1074,13 @@ paths:
                     type: boolean
                     example: true
                   data:
-                    $ref: '#/components/schemas/CaseDetail'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                    $ref: "#/components/schemas/CaseDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /cases/{id}/history:
     get:
@@ -1018,12 +1093,16 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200':
+        "200":
           description: Ordered list of CaseHistory items
 
   /cases/{id}/documents:
     post:
-      summary: Upload supporting evidence or investigation report (FR-08, FR-36)
+      summary: Upload supporting evidence for a case (STUDENT, FR-08, FR-36)
+      description: >
+        Uploads a single supporting evidence file (PDF, JPEG, or PNG, max 10 MB) to the private
+        Supabase Storage bucket (case-documents) and records Document metadata in PostgreSQL.
+        Students may only upload EVIDENCE to their own non-closed cases, up to 5 documents per case.
       tags: [Documents]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -1042,17 +1121,51 @@ paths:
                 file:
                   type: string
                   format: binary
+                  description: Supporting evidence file (PDF, JPEG, or PNG, max 10 MB)
                 documentType:
-                  $ref: '#/components/schemas/DocumentType'
+                  $ref: "#/components/schemas/DocumentType"
+                  description: Optional; must be EVIDENCE for student uploads
       responses:
-        '201':
-          description: File uploaded to private Supabase Storage
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        "201":
+          description: File uploaded to private Supabase Storage and metadata recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/DocumentItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "502":
+          description: Failed to store uploaded document in Supabase Storage (STORAGE_UPLOAD_FAILED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /documents/{docId}/download:
     get:
       summary: Generate short-lived (60s) signed download URL (SDD 5.7, NFR-04)
+      description: >
+        Verifies document access according to case/role confidentiality rules and returns a
+        60-second signed URL from the private Supabase Storage bucket without exposing storagePath.
       tags: [Documents]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -1061,7 +1174,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200':
+        "200":
           description: Signed URL returned
           content:
             application/json:
@@ -1079,8 +1192,20 @@ paths:
                       expiresInSeconds:
                         type: integer
                         example: 60
-        '403':
-          $ref: '#/components/responses/Forbidden'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "502":
+          description: Failed to generate signed download URL from Supabase Storage (STORAGE_URL_FAILED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /cases/{id}/investigation-reports:
     get:
@@ -1162,7 +1287,7 @@ paths:
                   maxLength: 20000
                   description: Detailed investigation findings (trimmed server-side).
       responses:
-        '201':
+        "201":
           description: Investigation report saved; the case is UNDER_INVESTIGATION
           content:
             application/json:
@@ -1177,17 +1302,17 @@ paths:
                     type: string
                     example: Investigation report recorded successfully
                   data:
-                    $ref: '#/components/schemas/InvestigationReportItem'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                    $ref: "#/components/schemas/InvestigationReportItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /cases/{id}/forward-to-department:
     post:
@@ -1209,7 +1334,7 @@ paths:
           description: Case id (cuid)
           schema: { type: string }
       responses:
-        '200':
+        "200":
           description: Case forwarded to Department
           content:
             application/json:
@@ -1258,13 +1383,13 @@ paths:
               required: [outcome, description]
               properties:
                 outcome:
-                  $ref: '#/components/schemas/DecisionOutcome'
+                  $ref: "#/components/schemas/DecisionOutcome"
                 description:
                   type: string
                 recommendation:
                   type: string
       responses:
-        '201':
+        "201":
           description: Decision recorded
 
   /cases/{id}/escalate:
@@ -1288,7 +1413,7 @@ paths:
                 reason:
                   type: string
       responses:
-        '200':
+        "200":
           description: Case escalated to next level
 
   /cases/{id}/close:
@@ -1305,7 +1430,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200':
+        "200":
           description: Case closed
 
   /cases/{id}/court-referral:
@@ -1331,7 +1456,7 @@ paths:
                 referralDetails:
                   type: string
       responses:
-        '201':
+        "201":
           description: Court referral recorded
 
   /cases/{id}/court-outcome:
@@ -1358,7 +1483,7 @@ paths:
                 courtOutcome:
                   type: string
       responses:
-        '200':
+        "200":
           description: Court outcome recorded
 
   /notifications:
@@ -1374,7 +1499,7 @@ paths:
           name: limit
           schema: { type: integer, default: 10 }
       responses:
-        '200':
+        "200":
           description: Paginated notifications list
 
   /notifications/{id}/read:
@@ -1388,7 +1513,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200':
+        "200":
           description: Notification marked as read
 
   /reports/summary:
@@ -1397,7 +1522,7 @@ paths:
       tags: [Reports]
       security: [{ cookieAuth: [] }]
       responses:
-        '200':
+        "200":
           description: Summary metrics
 
   /reports/export:
@@ -1413,5 +1538,5 @@ paths:
             enum: [json, csv]
             default: csv
       responses:
-        '200':
+        "200":
           description: Exported report data
