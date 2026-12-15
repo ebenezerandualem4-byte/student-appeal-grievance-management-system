@@ -2,6 +2,7 @@ import { apiClient } from '@/lib/apiClient';
 import type {
   CaseSubmissionPayload,
   GrievanceCategory,
+  SignedDocumentDownload,
   SubmittedCase,
   UploadedEvidence,
 } from '@/types/case';
@@ -32,6 +33,15 @@ export async function uploadCaseEvidence(caseId: string, file: File) {
     {
       method: 'POST',
       body: formData,
+    },
+  );
+}
+
+export async function getCaseEvidenceDownloadUrl(documentId: string) {
+  return apiClient<SignedDocumentDownload>(
+    `/documents/${encodeURIComponent(documentId)}/download`,
+    {
+      method: 'GET',
     },
   );
 }

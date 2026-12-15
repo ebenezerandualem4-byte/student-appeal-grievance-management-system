@@ -31,3 +31,8 @@ export interface UploadedEvidence {
   fileSizeBytes: number;
   uploadDate: string;
 }
+
+export interface SignedDocumentDownload {
+  signedUrl: string;
+  expiresInSeconds: number;
+}

@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
   CheckCircle2,
+  Download,
   FileCheck2,
   FileText,
   Info,
@@ -21,6 +20,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/lib/apiClient';
 import {
   getGrievanceCategories,
+  getCaseEvidenceDownloadUrl,
   submitStudentCase,
   uploadCaseEvidence,
 } from '@/lib/cases';
@@ -30,6 +30,7 @@ import type {
   CaseSubmissionPayload,
   GrievanceCategory,
   SubmittedCase,
+  UploadedEvidence,
 } from '@/types/case';
 
 const MIN_DESCRIPTION_LENGTH = 20;
@@ -49,6 +50,18 @@ type FieldErrors = Partial<Record<FormField | 'evidence', string>>;
 interface FailedUpload {
   file: File;
   message: string;
+}
+
+interface EvidenceUploadProgress {
+  completed: number;
+  total: number;
+  currentFile: string | null;
+}
+
+interface PreparedDownload {
+  documentId: string;
+  signedUrl: string;
+  expiresInSeconds: number;
 }
 
 function createIdempotencyKey(): string {
@@ -110,20 +123,47 @@ function getUploadErrorMessage(error: unknown): string {
 async function uploadEvidenceFiles(
   caseId: string,
   files: File[],
-): Promise<{ uploaded: number; failed: FailedUpload[] }> {
-  let uploaded = 0;
+  onProgress: (progress: EvidenceUploadProgress) => void,
+): Promise<{ uploaded: UploadedEvidence[]; failed: FailedUpload[] }> {
+  const uploaded: UploadedEvidence[] = [];
   const failed: FailedUpload[] = [];
+  let completed = 0;
 
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    onProgress({ completed, total: files.length, currentFile: file.name });
     try {
-      await uploadCaseEvidence(caseId, file);
-      uploaded += 1;
+      const response = await uploadCaseEvidence(caseId, file);
+      uploaded.push(response.data);
     } catch (error) {
       failed.push({ file, message: getUploadErrorMessage(error) });
     }
+    completed += 1;
+    onProgress({
+      completed,
+      total: files.length,
+      currentFile: files[index + 1]?.name ?? null,
+    });
   }
 
   return { uploaded, failed };
+}
+
+function getDownloadErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiClientError)) {
+    return 'A secure download could not be started. Please try again.';
+  }
+
+  switch (error.code) {
+    case 'FORBIDDEN':
+      return 'You are not authorized to download this document.';
+    case 'DOCUMENT_NOT_FOUND':
+    case 'STORAGE_OBJECT_NOT_FOUND':
+      return 'This evidence file is no longer available.';
+    case 'STORAGE_URL_FAILED':
+      return 'A secure download link could not be created. Please try again.';
+    default:
+      return error.message;
+  }
 }
 
 export default function NewCasePage() {
@@ -146,8 +186,16 @@ export default function NewCasePage() {
   const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
   const [submittedCase, setSubmittedCase] = useState<SubmittedCase | null>(null);
   const [evidenceUploadTotal, setEvidenceUploadTotal] = useState(0);
-  const [uploadedEvidenceCount, setUploadedEvidenceCount] = useState(0);
+  const [uploadedEvidence, setUploadedEvidence] = useState<UploadedEvidence[]>([]);
   const [failedUploads, setFailedUploads] = useState<FailedUpload[]>([]);
+  const [uploadProgress, setUploadProgress] =
+    useState<EvidenceUploadProgress | null>(null);
+  const [downloadingDocumentId, setDownloadingDocumentId] = useState<string | null>(
+    null,
+  );
+  const [preparedDownload, setPreparedDownload] =
+    useState<PreparedDownload | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const submitLock = useRef(false);
   const uploadLock = useRef(false);
   const idempotencyKeys = useRef(new Map<string, string>());
@@ -282,8 +330,12 @@ export default function NewCasePage() {
       if (evidenceFiles.length > 0) {
         uploadLock.current = true;
         setIsUploadingEvidence(true);
-        const result = await uploadEvidenceFiles(response.data.id, evidenceFiles);
-        setUploadedEvidenceCount(result.uploaded);
+        const result = await uploadEvidenceFiles(
+          response.data.id,
+          evidenceFiles,
+          setUploadProgress,
+        );
+        setUploadedEvidence(result.uploaded);
         setFailedUploads(result.failed);
       }
 
@@ -315,6 +367,7 @@ export default function NewCasePage() {
       uploadLock.current = false;
       setIsSubmitting(false);
       setIsUploadingEvidence(false);
+      setUploadProgress(null);
     }
   };
 
@@ -327,12 +380,40 @@ export default function NewCasePage() {
       const result = await uploadEvidenceFiles(
         submittedCase.id,
         failedUploads.map(({ file }) => file),
+        setUploadProgress,
       );
-      setUploadedEvidenceCount((current) => current + result.uploaded);
+      setUploadedEvidence((current) => [...current, ...result.uploaded]);
       setFailedUploads(result.failed);
     } finally {
       uploadLock.current = false;
       setIsUploadingEvidence(false);
+      setUploadProgress(null);
+    }
+  };
+
+  const handleDownloadEvidence = async (document: UploadedEvidence) => {
+    if (downloadingDocumentId) return;
+
+    setDownloadError(null);
+    setPreparedDownload(null);
+    setDownloadingDocumentId(document.id);
+    try {
+      const response = await getCaseEvidenceDownloadUrl(document.id);
+      const prepared = {
+        documentId: document.id,
+        signedUrl: response.data.signedUrl,
+        expiresInSeconds: response.data.expiresInSeconds,
+      };
+      setPreparedDownload(prepared);
+      window.setTimeout(() => {
+        setPreparedDownload((current) =>
+          current?.signedUrl === prepared.signedUrl ? null : current,
+        );
+      }, response.data.expiresInSeconds * 1000);
+    } catch (error) {
+      setDownloadError(getDownloadErrorMessage(error));
+    } finally {
+      setDownloadingDocumentId(null);
     }
   };
 
@@ -344,8 +425,11 @@ export default function NewCasePage() {
     setServerError(null);
     setSubmittedCase(null);
     setEvidenceUploadTotal(0);
-    setUploadedEvidenceCount(0);
+    setUploadedEvidence([]);
     setFailedUploads([]);
+    setUploadProgress(null);
+    setPreparedDownload(null);
+    setDownloadError(null);
   };
 
   return (
@@ -353,15 +437,6 @@ export default function NewCasePage() {
       maxWidth="xl"
       title="Submit an appeal or grievance"
       description="Tell us what happened. Your submission will be securely recorded and assigned a case number."
-      actions={
-        <Link
-          href="/dashboard"
-          className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Dashboard
-        </Link>
-      }
     >
       {submittedCase ? (
         <section
@@ -398,15 +473,50 @@ export default function NewCasePage() {
 
           {evidenceUploadTotal > 0 && (
             <div className="mt-6">
-              {failedUploads.length === 0 ? (
+              {isUploadingEvidence && uploadProgress ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-xl border border-brand-200 bg-brand-50 p-4"
+                >
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <p className="font-semibold text-slate-800">
+                      Uploading evidence
+                    </p>
+                    <p className="shrink-0 tabular-nums text-slate-600">
+                      {uploadProgress.completed} of {uploadProgress.total} files
+                    </p>
+                  </div>
+                  {uploadProgress.currentFile && (
+                    <p className="mt-1 break-all text-xs text-slate-600">
+                      Current file: {uploadProgress.currentFile}
+                    </p>
+                  )}
+                  <div
+                    role="progressbar"
+                    aria-label="Evidence upload progress"
+                    aria-valuemin={0}
+                    aria-valuemax={uploadProgress.total}
+                    aria-valuenow={uploadProgress.completed}
+                    className="mt-3 h-2 overflow-hidden rounded-full bg-brand-100"
+                  >
+                    <div
+                      className="h-full rounded-full bg-brand-600 transition-[width]"
+                      style={{
+                        width: `${(uploadProgress.completed / uploadProgress.total) * 100}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : failedUploads.length === 0 ? (
                 <Alert variant="success" title="Evidence uploaded">
-                  {uploadedEvidenceCount} of {evidenceUploadTotal} supporting
+                  {uploadedEvidence.length} of {evidenceUploadTotal} supporting
                   file{evidenceUploadTotal === 1 ? '' : 's'} attached.
                 </Alert>
               ) : (
                 <Alert variant="warning" title="Case submitted; some files need attention">
                   <p>
-                    {uploadedEvidenceCount} of {evidenceUploadTotal} supporting
+                    {uploadedEvidence.length} of {evidenceUploadTotal} supporting
                     files uploaded. Your case is already recorded; retry these
                     files without submitting the case again.
                   </p>
@@ -433,17 +543,87 @@ export default function NewCasePage() {
                   </Button>
                 </Alert>
               )}
+              {uploadedEvidence.length > 0 && (
+                <section className="mt-4 rounded-xl border border-slate-200 p-4">
+                  <h3 className="font-semibold text-slate-900">
+                    Attached evidence
+                  </h3>
+                  <ul className="mt-3 space-y-2">
+                    {uploadedEvidence.map((document) => (
+                      <li
+                        key={document.id}
+                        className="flex min-w-0 flex-col gap-3 rounded-lg bg-page/70 p-3 sm:flex-row sm:items-center"
+                      >
+                        <FileCheck2
+                          className="hidden h-4 w-4 shrink-0 text-brand-700 sm:block"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="break-all text-sm font-medium text-slate-800">
+                            {document.fileName}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {formatFileSize(document.fileSizeBytes)}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            isLoading={downloadingDocumentId === document.id}
+                            loadingText="Preparing..."
+                            disabled={Boolean(downloadingDocumentId)}
+                            onClick={() => handleDownloadEvidence(document)}
+                          >
+                            <Download className="h-4 w-4" aria-hidden="true" />
+                            Get secure link
+                          </Button>
+                          {preparedDownload?.documentId === document.id && (
+                            <a
+                              href={preparedDownload.signedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand-action px-3.5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-action-hover"
+                            >
+                              <Download className="h-4 w-4" aria-hidden="true" />
+                              Open file
+                              <span className="sr-only">
+                                (link expires in {preparedDownload.expiresInSeconds} seconds)
+                              </span>
+                            </a>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  {downloadError && (
+                    <Alert
+                      variant="error"
+                      title="Could not open evidence"
+                      className="mt-3"
+                    >
+                      {downloadError}
+                    </Alert>
+                  )}
+                </section>
+              )}
             </div>
           )}
 
           <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-            <Button type="button" onClick={() => router.push('/dashboard')}>
+            <Button
+              type="button"
+              onClick={() => router.push('/dashboard')}
+              disabled={isSubmitting || isUploadingEvidence}
+            >
               Return to dashboard
             </Button>
             <Button
               type="button"
               variant="outline"
               onClick={handleStartAnotherCase}
+              disabled={isSubmitting || isUploadingEvidence}
             >
               Submit another case
             </Button>
