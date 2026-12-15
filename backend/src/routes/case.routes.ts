@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { RoleName } from '@prisma/client';
-import { caseController } from '../controllers/case.controller';
+import { caseController, getCaseDetailHandler, listCasesHandler } from '../controllers/case.controller';
 import { documentController } from '../controllers/document.controller';
 import { authenticate } from '../middlewares/authenticate';
 import { authorize } from '../middlewares/authorize';
@@ -10,6 +10,9 @@ import { validateBody } from '../middlewares/validate';
 import { createCaseSchema, validateIdempotencyKey } from '../validators/case.validator';
 
 const caseRouter = Router();
+
+caseRouter.get('/', authenticate, listCasesHandler);
+caseRouter.get('/:id', authenticate, getCaseDetailHandler);
 
 caseRouter.post(
   '/',

@@ -5,6 +5,7 @@ import caseRouter from './case.routes';
 import documentRouter from './document.routes';
 import referenceRouter from './reference.routes';
 import userRouter from './user.routes';
+import iacInvestigationRouter from './iac-investigation.route';
 
 const router = Router();
 
@@ -25,5 +26,6 @@ router.use('/users', userRouter);
 router.use('/cases', caseRouter);
 router.use('/documents', documentRouter);
 router.use(referenceRouter);
+router.use(iacInvestigationRouter);
 
 export default router;

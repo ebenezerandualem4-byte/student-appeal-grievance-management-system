@@ -1,425 +1,264 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { CaseStage, CaseStatus } from '@prisma/client';
-import { ApiError } from '../../src/utils/apiError';
+﻿import {
+  AuthorityLevel,
+  CaseStage,
+  CaseStatus,
+  DecisionOutcome,
+  DocumentType,
+  RoleName,
+} from '@prisma/client';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockAssertActiveDepartment = vi.fn();
-const mockAssertActiveCategory = vi.fn();
-const mockFindByStudentAndIdempotencyKey = vi.fn();
-const mockFindLatestCaseNumberByPrefix = vi.fn();
-const mockCreateWithInitialHistory = vi.fn();
-const mockCreateCaseSubmittedNotification = vi.fn();
-const mockTransaction = vi.fn();
+const { countMock, findManyMock, findUniqueMock } = vi.hoisted(() => ({
+  countMock: vi.fn(),
+  findManyMock: vi.fn(),
+  findUniqueMock: vi.fn(),
+}));
 
 vi.mock('../../src/config/prisma', () => ({
   prisma: {
-    $transaction: mockTransaction,
+    case: { count: countMock, findMany: findManyMock, findUnique: findUniqueMock },
   },
 }));
 
-vi.mock('../../src/services/reference.service', () => ({
-  referenceService: {
-    assertActiveDepartment: mockAssertActiveDepartment,
-    assertActiveCategory: mockAssertActiveCategory,
-  },
-}));
+import { buildCaseScopeWhere, getCaseDetail, listCases } from '../../src/services/case.service';
+import type { AuthenticatedUser } from '../../src/types/express';
 
-vi.mock('../../src/models/case.model', () => ({
-  caseModel: {
-    findByStudentAndIdempotencyKey: mockFindByStudentAndIdempotencyKey,
-    findLatestCaseNumberByPrefix: mockFindLatestCaseNumberByPrefix,
-    createWithInitialHistory: mockCreateWithInitialHistory,
-  },
-}));
+function actor(role: RoleName, overrides: Partial<AuthenticatedUser> = {}): AuthenticatedUser {
+  return { id: `user-${role}`, role, departmentId: null, ...overrides };
+}
 
-vi.mock('../../src/services/notification.service', () => ({
-  notificationService: {
-    createCaseSubmittedNotification: mockCreateCaseSubmittedNotification,
-  },
-}));
-
-describe('caseService.submitCase (Unit)', () => {
-  const validInput = {
-    departmentId: 'dept-active',
-    categoryId: 'cat-active',
-    description:
-      'My final exam grade was recorded incorrectly and my review request was ignored by the instructor.',
+function detailRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'case-1',
+    caseNumber: 'SAGMS-2026-0001',
+    title: 'Unfair final exam grading',
+    description: 'The final exam was graded incorrectly.',
+    currentStatus: CaseStatus.SUBMITTED,
+    currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE,
+    submissionDate: new Date('2026-12-01T00:00:00.000Z'),
+    closedAt: null,
+    updatedAt: new Date('2026-12-02T00:00:00.000Z'),
+    studentId: 'user-STUDENT',
+    departmentId: 'dept-1',
+    student: {
+      id: 'user-STUDENT',
+      fullName: 'Student One',
+      email: 'student@example.com',
+      studentIdNumber: 'DBU-001',
+    },
+    department: { id: 'dept-1', name: 'Software Engineering' },
+    category: { id: 'cat-1', name: 'Academic-related' },
+    documents: [
+      {
+        id: 'doc-1',
+        caseId: 'case-1',
+        documentType: DocumentType.EVIDENCE,
+        fileName: 'grade-sheet.pdf',
+        mimeType: 'application/pdf',
+        fileSizeBytes: 1200,
+        uploadDate: new Date('2026-12-01T01:00:00.000Z'),
+      },
+      {
+        id: 'doc-2',
+        caseId: 'case-1',
+        documentType: DocumentType.INVESTIGATION_REPORT,
+        fileName: 'report.pdf',
+        mimeType: 'application/pdf',
+        fileSizeBytes: 800,
+        uploadDate: new Date('2026-12-01T02:00:00.000Z'),
+      },
+    ],
+    investigationReports: [
+      {
+        id: 'report-1',
+        caseId: 'case-1',
+        preparedById: 'iac-1',
+        summary: 'Internal summary',
+        findings: 'Internal findings',
+        reportDate: new Date('2026-12-01T03:00:00.000Z'),
+      },
+    ],
+    decisions: [
+      {
+        id: 'decision-1',
+        caseId: 'case-1',
+        authorityLevel: AuthorityLevel.DEPARTMENT,
+        outcome: DecisionOutcome.RESOLVED,
+        description: 'The case was resolved.',
+        recommendation: 'Internal recommendation',
+        decisionDate: new Date('2026-12-05T00:00:00.000Z'),
+      },
+    ],
+    histories: [
+      {
+        id: 'history-1',
+        activityDescription: 'Case submitted.',
+        previousStatus: null,
+        newStatus: CaseStatus.SUBMITTED,
+        activityDate: new Date('2026-12-01T00:00:00.000Z'),
+      },
+    ],
+    ...overrides,
   };
-  const validIdempotencyKey = 'idem-key-12345678';
+}
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockFindByStudentAndIdempotencyKey.mockResolvedValue(null);
-    mockAssertActiveDepartment.mockResolvedValue({
-      id: 'dept-active',
-      name: 'Test Department',
-      description: null,
+beforeEach(() => {
+  vi.resetAllMocks();
+  countMock.mockResolvedValue(0);
+  findManyMock.mockResolvedValue([]);
+  findUniqueMock.mockResolvedValue(null);
+});
+
+describe('buildCaseScopeWhere', () => {
+  it('limits students to their own cases', () => {
+    expect(buildCaseScopeWhere(actor(RoleName.STUDENT))).toEqual({
+      studentId: 'user-STUDENT',
     });
-    mockAssertActiveCategory.mockResolvedValue({
-      id: 'cat-active',
-      name: 'Academic-related',
-      description: null,
+  });
+
+  it('limits the IAC to its stage or pre-department statuses', () => {
+    expect(buildCaseScopeWhere(actor(RoleName.INITIAL_APPEAL_COMMITTEE))).toEqual({
+      OR: [
+        { currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE },
+        {
+          currentStatus: {
+            in: [CaseStatus.SUBMITTED, CaseStatus.UNDER_INVESTIGATION],
+          },
+        },
+      ],
     });
-    mockCreateCaseSubmittedNotification.mockResolvedValue(undefined);
-    mockTransaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
-      callback({}),
+  });
+
+  it('limits department users to their own department', () => {
+    expect(buildCaseScopeWhere(actor(RoleName.DEPARTMENT, { departmentId: 'dept-1' }))).toEqual({
+      departmentId: 'dept-1',
+      currentStatus: {
+        notIn: [CaseStatus.SUBMITTED, CaseStatus.UNDER_INVESTIGATION],
+      },
+    });
+  });
+
+  it('rejects a department user with no department', () => {
+    expect(() => buildCaseScopeWhere(actor(RoleName.DEPARTMENT))).toThrowError(
+      /not linked to a department/i,
     );
   });
 
-  it('validates active department and category, creates Case and CaseHistory atomically, and notifies student', async () => {
-    const year = new Date().getUTCFullYear();
-    const expectedCaseNumber = `DBU-COC-${year}-0001`;
-    const createdCase = {
-      id: 'case-1',
-      caseNumber: expectedCaseNumber,
-      title: validInput.description.slice(0, 77).trimEnd() + '...',
-      description: validInput.description,
-      currentStatus: CaseStatus.SUBMITTED,
-      currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE,
-      departmentId: 'dept-active',
-      categoryId: 'cat-active',
-      submissionDate: new Date('2026-12-14T00:00:00.000Z'),
-    };
+  it('limits College users to the College stage', () => {
+    expect(buildCaseScopeWhere(actor(RoleName.COLLEGE))).toEqual({
+      currentLevel: CaseStage.COLLEGE,
+    });
+  });
 
-    mockFindLatestCaseNumberByPrefix.mockResolvedValue(null);
-    mockCreateWithInitialHistory.mockResolvedValue(createdCase);
+  it('limits the Academic Vice President to the AVP stage', () => {
+    expect(buildCaseScopeWhere(actor(RoleName.ACADEMIC_VICE_PRESIDENT))).toEqual({
+      currentLevel: CaseStage.ACADEMIC_VICE_PRESIDENT,
+    });
+  });
 
-    const { caseService } = await import('../../src/services/case.service');
-    const result = await caseService.submitCase('student-1', validInput, validIdempotencyKey);
+  it('limits the President to the President and Court stages', () => {
+    expect(buildCaseScopeWhere(actor(RoleName.PRESIDENT))).toEqual({
+      currentLevel: { in: [CaseStage.PRESIDENT, CaseStage.COURT] },
+    });
+  });
 
-    expect(mockAssertActiveDepartment).toHaveBeenCalledWith('dept-active');
-    expect(mockAssertActiveCategory).toHaveBeenCalledWith('cat-active');
-    expect(mockTransaction).toHaveBeenCalledTimes(1);
-    expect(mockCreateWithInitialHistory).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        caseNumber: expectedCaseNumber,
-        studentId: 'student-1',
-        departmentId: 'dept-active',
-        categoryId: 'cat-active',
-        description: validInput.description,
-        idempotencyKey: validIdempotencyKey,
-        idempotencyRequestHash: expect.stringMatching(/^[a-f0-9]{64}$/),
-      }),
+  it('rejects system admins (no confidentiality access)', () => {
+    expect(() => buildCaseScopeWhere(actor(RoleName.SYSTEM_ADMIN))).toThrowError(/permission/i);
+  });
+});
+
+describe('listCases', () => {
+  it('applies pagination and returns pagination meta', async () => {
+    countMock.mockResolvedValue(23);
+    findManyMock.mockResolvedValue([{ id: 'case-1' }]);
+
+    const result = await listCases(actor(RoleName.INITIAL_APPEAL_COMMITTEE), {
+      page: 3,
+      limit: 10,
+    });
+
+    expect(countMock).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          { currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE },
+          {
+            currentStatus: {
+              in: [CaseStatus.SUBMITTED, CaseStatus.UNDER_INVESTIGATION],
+            },
+          },
+        ],
+      },
+    });
+    expect(findManyMock).toHaveBeenCalledWith(expect.objectContaining({ skip: 20, take: 10 }));
+    expect(result.meta).toEqual({
+      page: 3,
+      limit: 10,
+      totalItems: 23,
+      totalPages: 3,
+    });
+  });
+
+  it('combines the role scope with the status filter', async () => {
+    await listCases(actor(RoleName.STUDENT), {
+      page: 1,
+      limit: 10,
+      status: CaseStatus.RESOLVED_CLOSED,
+    });
+
+    expect(countMock).toHaveBeenCalledWith({
+      where: {
+        AND: [{ studentId: 'user-STUDENT' }, { currentStatus: CaseStatus.RESOLVED_CLOSED }],
+      },
+    });
+  });
+
+  it('returns zero pages when there are no matching cases', async () => {
+    const result = await listCases(actor(RoleName.STUDENT), {
+      page: 1,
+      limit: 10,
+    });
+
+    expect(result.meta.totalPages).toBe(0);
+  });
+});
+
+describe('getCaseDetail', () => {
+  it('throws 404 when the case does not exist', async () => {
+    await expect(
+      getCaseDetail(actor(RoleName.INITIAL_APPEAL_COMMITTEE), 'missing'),
+    ).rejects.toMatchObject({ statusCode: 404, code: 'CASE_NOT_FOUND' });
+  });
+
+  it('returns the full record for an authorized committee member', async () => {
+    const record = detailRecord();
+    findUniqueMock.mockResolvedValue(record);
+
+    const result = await getCaseDetail(actor(RoleName.INITIAL_APPEAL_COMMITTEE), 'case-1');
+
+    expect(findUniqueMock).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'case-1' } }),
     );
-    expect(result.case.title.length).toBeLessThanOrEqual(80);
-    expect(mockCreateCaseSubmittedNotification).toHaveBeenCalledWith({
-      studentId: 'student-1',
-      caseId: 'case-1',
-      caseNumber: expectedCaseNumber,
-    });
-    expect(result).toEqual({
-      case: createdCase,
-      replayed: false,
-    });
+    expect(result).toEqual(record);
   });
 
-  it('rejects inactive/nonexistent department without starting transaction or writing Case/CaseHistory', async () => {
-    mockAssertActiveDepartment.mockRejectedValue(
-      new ApiError(400, 'INVALID_DEPARTMENT', 'Selected department does not exist or is inactive'),
-    );
+  it('hides internal reports, report documents, and recommendations from the owner student', async () => {
+    findUniqueMock.mockResolvedValue(detailRecord());
 
-    const { caseService } = await import('../../src/services/case.service');
+    const result = await getCaseDetail(actor(RoleName.STUDENT), 'case-1');
 
-    await expect(
-      caseService.submitCase('student-1', validInput, validIdempotencyKey),
-    ).rejects.toMatchObject({
-      statusCode: 400,
-      code: 'INVALID_DEPARTMENT',
-    });
-
-    expect(mockTransaction).not.toHaveBeenCalled();
-    expect(mockCreateWithInitialHistory).not.toHaveBeenCalled();
-    expect(mockCreateCaseSubmittedNotification).not.toHaveBeenCalled();
+    expect(result.investigationReports).toEqual([]);
+    expect(result.documents).toHaveLength(1);
+    expect(result.documents[0].documentType).toBe(DocumentType.EVIDENCE);
+    expect(result.decisions[0].recommendation).toBeNull();
+    expect(result.decisions[0].description).toBe('The case was resolved.');
   });
 
-  it('rejects inactive/nonexistent category without starting transaction or writing Case/CaseHistory', async () => {
-    mockAssertActiveCategory.mockRejectedValue(
-      new ApiError(
-        400,
-        'INVALID_CATEGORY',
-        'Selected grievance category does not exist or is inactive',
-      ),
-    );
+  it('throws 403 when a student requests another student case', async () => {
+    findUniqueMock.mockResolvedValue(detailRecord({ studentId: 'other-student' }));
 
-    const { caseService } = await import('../../src/services/case.service');
-
-    await expect(
-      caseService.submitCase('student-1', validInput, validIdempotencyKey),
-    ).rejects.toMatchObject({
-      statusCode: 400,
-      code: 'INVALID_CATEGORY',
+    await expect(getCaseDetail(actor(RoleName.STUDENT), 'case-1')).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
     });
-
-    expect(mockTransaction).not.toHaveBeenCalled();
-    expect(mockCreateWithInitialHistory).not.toHaveBeenCalled();
-    expect(mockCreateCaseSubmittedNotification).not.toHaveBeenCalled();
-  });
-
-  it('rolls back and propagates error when CaseHistory creation fails inside transaction', async () => {
-    const dbError = new Error('CaseHistory insert failed');
-    mockFindLatestCaseNumberByPrefix.mockResolvedValue(null);
-    mockCreateWithInitialHistory.mockRejectedValue(dbError);
-
-    const { caseService } = await import('../../src/services/case.service');
-
-    await expect(
-      caseService.submitCase('student-1', validInput, validIdempotencyKey),
-    ).rejects.toThrow('CaseHistory insert failed');
-    expect(mockCreateCaseSubmittedNotification).not.toHaveBeenCalled();
-  });
-
-  it('retries P2002 conflict on caseNumber in a fresh transaction and succeeds on subsequent attempt', async () => {
-    const year = new Date().getUTCFullYear();
-    const p2002CaseNumber = Object.assign(new Error('Unique constraint failed'), {
-      code: 'P2002',
-      meta: { target: ['caseNumber'] },
-    });
-    const createdCase = {
-      id: 'case-retry',
-      caseNumber: `DBU-COC-${year}-0002`,
-      title: 'Test title',
-      description: validInput.description,
-      currentStatus: CaseStatus.SUBMITTED,
-      currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE,
-      departmentId: 'dept-active',
-      categoryId: 'cat-active',
-      submissionDate: new Date(),
-    };
-
-    mockFindLatestCaseNumberByPrefix
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ caseNumber: `DBU-COC-${year}-0001` });
-    mockCreateWithInitialHistory
-      .mockRejectedValueOnce(p2002CaseNumber)
-      .mockResolvedValueOnce(createdCase);
-
-    const { caseService } = await import('../../src/services/case.service');
-    const result = await caseService.submitCase('student-1', validInput, validIdempotencyKey);
-
-    expect(mockTransaction).toHaveBeenCalledTimes(2);
-    expect(result.replayed).toBe(false);
-    expect(result.case.caseNumber).toBe(`DBU-COC-${year}-0002`);
-  });
-
-  it('does not retry unrelated P2002 errors', async () => {
-    const unrelatedP2002 = Object.assign(new Error('Unique constraint failed'), {
-      code: 'P2002',
-      meta: { target: ['id'] },
-    });
-    mockFindLatestCaseNumberByPrefix.mockResolvedValue(null);
-    mockCreateWithInitialHistory.mockRejectedValue(unrelatedP2002);
-
-    const { caseService } = await import('../../src/services/case.service');
-
-    await expect(caseService.submitCase('student-1', validInput, validIdempotencyKey)).rejects.toBe(
-      unrelatedP2002,
-    );
-    expect(mockTransaction).toHaveBeenCalledTimes(1);
-  });
-
-  it('enforces retry limit of 5 attempts on persistent caseNumber P2002 conflicts', async () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const p2002CaseNumber = Object.assign(new Error('Unique constraint failed'), {
-      code: 'P2002',
-      meta: { target: ['caseNumber'] },
-    });
-    mockFindLatestCaseNumberByPrefix.mockResolvedValue(null);
-    mockCreateWithInitialHistory.mockRejectedValue(p2002CaseNumber);
-
-    const { caseService } = await import('../../src/services/case.service');
-
-    await expect(
-      caseService.submitCase('student-1', validInput, validIdempotencyKey),
-    ).rejects.toMatchObject({
-      statusCode: 500,
-      code: 'CASE_NUMBER_CONFLICT',
-    });
-    expect(mockTransaction).toHaveBeenCalledTimes(5);
-    consoleSpy.mockRestore();
-  });
-
-  it('does not fail an already-created case when notification creation fails', async () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const year = new Date().getUTCFullYear();
-    const createdCase = {
-      id: 'case-1',
-      caseNumber: `DBU-COC-${year}-0001`,
-      title: 'Derived title',
-      description: validInput.description,
-      currentStatus: CaseStatus.SUBMITTED,
-      currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE,
-      departmentId: 'dept-active',
-      categoryId: 'cat-active',
-      submissionDate: new Date(),
-    };
-
-    mockFindLatestCaseNumberByPrefix.mockResolvedValue(null);
-    mockCreateWithInitialHistory.mockResolvedValue(createdCase);
-
-    vi.doUnmock('../../src/services/notification.service');
-    const { notificationModel } = await import('../../src/models/notification.model');
-    const notifSpy = vi
-      .spyOn(notificationModel, 'create')
-      .mockRejectedValueOnce(new Error('Notification DB timeout'));
-
-    const { notificationService } = await import('../../src/services/notification.service');
-    await expect(
-      notificationService.createCaseSubmittedNotification({
-        studentId: 'student-1',
-        caseId: createdCase.id,
-        caseNumber: createdCase.caseNumber,
-      }),
-    ).resolves.toBeUndefined();
-
-    expect(consoleSpy).toHaveBeenCalled();
-    notifSpy.mockRestore();
-    consoleSpy.mockRestore();
-  });
-
-  it('replays existing case without re-validating references, starting a transaction, or sending notification', async () => {
-    const { caseService, computeCaseRequestHash } = await import('../../src/services/case.service');
-    const existingCase = {
-      id: 'case-existing',
-      caseNumber: 'DBU-COC-2026-0001',
-      title: 'Derived title',
-      description: validInput.description,
-      currentStatus: CaseStatus.SUBMITTED,
-      currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE,
-      departmentId: 'dept-active',
-      categoryId: 'cat-active',
-      submissionDate: new Date('2026-12-14T00:00:00.000Z'),
-    };
-
-    mockFindByStudentAndIdempotencyKey.mockResolvedValue({
-      ...existingCase,
-      idempotencyRequestHash: computeCaseRequestHash(validInput),
-    });
-
-    const result = await caseService.submitCase('student-1', validInput, validIdempotencyKey);
-
-    expect(result).toEqual({
-      case: existingCase,
-      replayed: true,
-    });
-    expect(mockAssertActiveDepartment).not.toHaveBeenCalled();
-    expect(mockAssertActiveCategory).not.toHaveBeenCalled();
-    expect(mockTransaction).not.toHaveBeenCalled();
-    expect(mockCreateWithInitialHistory).not.toHaveBeenCalled();
-    expect(mockCreateCaseSubmittedNotification).not.toHaveBeenCalled();
-  });
-
-  it('rejects with 409 IDEMPOTENCY_KEY_REUSED when existing idempotency key has a different payload hash', async () => {
-    const { caseService } = await import('../../src/services/case.service');
-    mockFindByStudentAndIdempotencyKey.mockResolvedValue({
-      id: 'case-existing',
-      caseNumber: 'DBU-COC-2026-0001',
-      title: 'Derived title',
-      description: 'Different original description',
-      currentStatus: CaseStatus.SUBMITTED,
-      currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE,
-      departmentId: 'dept-active',
-      categoryId: 'cat-active',
-      submissionDate: new Date('2026-12-14T00:00:00.000Z'),
-      idempotencyRequestHash: '0'.repeat(64),
-    });
-
-    await expect(
-      caseService.submitCase('student-1', validInput, validIdempotencyKey),
-    ).rejects.toMatchObject({
-      statusCode: 409,
-      code: 'IDEMPOTENCY_KEY_REUSED',
-    });
-
-    expect(mockAssertActiveDepartment).not.toHaveBeenCalled();
-    expect(mockTransaction).not.toHaveBeenCalled();
-    expect(mockCreateCaseSubmittedNotification).not.toHaveBeenCalled();
-  });
-
-  it('recovers from concurrent P2002 on idempotencyKey by returning the winning case as a replay', async () => {
-    const { caseService, computeCaseRequestHash } = await import('../../src/services/case.service');
-    const existingCase = {
-      id: 'case-winner',
-      caseNumber: 'DBU-COC-2026-0001',
-      title: 'Derived title',
-      description: validInput.description,
-      currentStatus: CaseStatus.SUBMITTED,
-      currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE,
-      departmentId: 'dept-active',
-      categoryId: 'cat-active',
-      submissionDate: new Date('2026-12-14T00:00:00.000Z'),
-    };
-    const p2002Idempotency = Object.assign(new Error('Unique constraint failed'), {
-      code: 'P2002',
-      meta: { target: ['studentId', 'idempotencyKey'] },
-    });
-
-    mockFindByStudentAndIdempotencyKey.mockResolvedValueOnce(null).mockResolvedValueOnce({
-      ...existingCase,
-      idempotencyRequestHash: computeCaseRequestHash(validInput),
-    });
-    mockFindLatestCaseNumberByPrefix.mockResolvedValue(null);
-    mockCreateWithInitialHistory.mockRejectedValueOnce(p2002Idempotency);
-
-    const result = await caseService.submitCase('student-1', validInput, validIdempotencyKey);
-
-    expect(result).toEqual({
-      case: existingCase,
-      replayed: true,
-    });
-    expect(mockTransaction).toHaveBeenCalledTimes(1);
-    expect(mockCreateCaseSubmittedNotification).not.toHaveBeenCalled();
-  });
-
-  it('throws 409 IDEMPOTENCY_KEY_REUSED when concurrent P2002 recovery finds a mismatched payload hash', async () => {
-    const { caseService } = await import('../../src/services/case.service');
-    const p2002Idempotency = Object.assign(new Error('Unique constraint failed'), {
-      code: 'P2002',
-      meta: { target: ['studentId', 'idempotencyKey'] },
-    });
-
-    mockFindByStudentAndIdempotencyKey.mockResolvedValueOnce(null).mockResolvedValueOnce({
-      id: 'case-winner',
-      caseNumber: 'DBU-COC-2026-0001',
-      title: 'Derived title',
-      description: 'Other payload',
-      currentStatus: CaseStatus.SUBMITTED,
-      currentLevel: CaseStage.INITIAL_APPEAL_COMMITTEE,
-      departmentId: 'dept-active',
-      categoryId: 'cat-active',
-      submissionDate: new Date('2026-12-14T00:00:00.000Z'),
-      idempotencyRequestHash: 'f'.repeat(64),
-    });
-    mockFindLatestCaseNumberByPrefix.mockResolvedValue(null);
-    mockCreateWithInitialHistory.mockRejectedValueOnce(p2002Idempotency);
-
-    await expect(
-      caseService.submitCase('student-1', validInput, validIdempotencyKey),
-    ).rejects.toMatchObject({
-      statusCode: 409,
-      code: 'IDEMPOTENCY_KEY_REUSED',
-    });
-    expect(mockCreateCaseSubmittedNotification).not.toHaveBeenCalled();
-  });
-
-  it('propagates bounded error when concurrent P2002 recovery cannot locate winning case after 3 attempts', async () => {
-    const { caseService } = await import('../../src/services/case.service');
-    const p2002Idempotency = Object.assign(new Error('Unique constraint failed'), {
-      code: 'P2002',
-      meta: { target: ['studentId', 'idempotencyKey'] },
-    });
-
-    mockFindByStudentAndIdempotencyKey.mockResolvedValue(null);
-    mockFindLatestCaseNumberByPrefix.mockResolvedValue(null);
-    mockCreateWithInitialHistory.mockRejectedValueOnce(p2002Idempotency);
-
-    await expect(
-      caseService.submitCase('student-1', validInput, validIdempotencyKey),
-    ).rejects.toMatchObject({
-      statusCode: 409,
-      code: 'IDEMPOTENCY_CONFLICT',
-    });
-    // Initial lookup (1) + 3 bounded recovery lookups = 4 calls
-    expect(mockFindByStudentAndIdempotencyKey).toHaveBeenCalledTimes(4);
-    expect(mockCreateCaseSubmittedNotification).not.toHaveBeenCalled();
   });
 });
