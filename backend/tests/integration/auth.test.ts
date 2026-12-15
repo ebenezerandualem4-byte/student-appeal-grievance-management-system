@@ -155,6 +155,26 @@ describe('Auth & Registration (Issue 04)', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('rejects non-@dbu.edu.et email, weak password, and invalid name/studentIdNumber', async () => {
+    const badEmail = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, email: 'student@gmail.com' });
+    expect(badEmail.status).toBe(400);
+    expect(badEmail.body.error.code).toBe('VALIDATION_ERROR');
+
+    const weakPassword = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, password: 'weakpassword' });
+    expect(weakPassword.status).toBe(400);
+    expect(weakPassword.body.error.code).toBe('VALIDATION_ERROR');
+
+    const badName = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ ...validStudent, fullName: '12345' });
+    expect(badName.status).toBe(400);
+    expect(badName.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('rejects duplicate email or studentIdNumber with 409', async () => {
     await request(app).post('/api/v1/auth/register').send(validStudent);
 

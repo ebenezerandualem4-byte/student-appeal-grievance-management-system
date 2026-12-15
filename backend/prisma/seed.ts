@@ -1,5 +1,7 @@
+/// <reference types="node" />
 import 'dotenv/config';
-import { PrismaClient, RoleName } from '@prisma/client';
+import { AccountStatus, PrismaClient, RoleName } from '@prisma/client';
+import { hashPassword } from '../src/utils/password';
 
 const prisma = new PrismaClient();
 
@@ -38,6 +40,29 @@ const ROLES: ReadonlyArray<{ name: RoleName; description: string }> = [
     name: RoleName.SYSTEM_ADMIN,
     description:
       'System administrator responsible for managing user accounts, roles, departments, and generating system reports.',
+  },
+];
+
+const DEPARTMENTS: ReadonlyArray<{ name: string; description: string }> = [
+  {
+    name: 'Software Engineering',
+    description: 'Department of Software Engineering, College of Computing.',
+  },
+  {
+    name: 'Computer Science',
+    description: 'Department of Computer Science, College of Computing.',
+  },
+  {
+    name: 'Information Technology',
+    description: 'Department of Information Technology, College of Computing.',
+  },
+  {
+    name: 'Information Systems',
+    description: 'Department of Information Systems, College of Computing.',
+  },
+  {
+    name: 'Data Science',
+    description: 'Department of Data Science, College of Computing.',
   },
 ];
 
@@ -87,39 +112,131 @@ const GRIEVANCE_CATEGORIES: ReadonlyArray<{ name: string; description: string }>
 ];
 
 async function main(): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    for (const role of ROLES) {
-      await tx.role.upsert({
-        where: { name: role.name },
-        update: { description: role.description },
-        create: {
-          name: role.name,
-          description: role.description,
-        },
-      });
+  // 1. Seed Roles
+  const roleMap = new Map<RoleName, string>();
+  for (const role of ROLES) {
+    const record = await prisma.role.upsert({
+      where: { name: role.name },
+      update: { description: role.description },
+      create: { name: role.name, description: role.description },
+    });
+    roleMap.set(record.name, record.id);
+  }
+
+  // 2. Seed Departments
+  const departmentMap = new Map<string, string>();
+  for (const dept of DEPARTMENTS) {
+    const record = await prisma.department.upsert({
+      where: { name: dept.name },
+      update: { description: dept.description },
+      create: { name: dept.name, description: dept.description },
+    });
+    departmentMap.set(record.name, record.id);
+  }
+
+  // 3. Seed Grievance Categories
+  for (const category of GRIEVANCE_CATEGORIES) {
+    await prisma.grievanceCategory.upsert({
+      where: { name: category.name },
+      update: { description: category.description },
+      create: { name: category.name, description: category.description },
+    });
+  }
+
+  // 4. Seed Default Accounts for All 7 Roles (Dev/Staging Testing)
+  const defaultPassword = process.env.SEED_DEFAULT_PASSWORD || 'SeedPass@123';
+  const passwordHash = await hashPassword(defaultPassword);
+
+  const seedUsers: ReadonlyArray<{
+    email: string;
+    fullName: string;
+    role: RoleName;
+    studentIdNumber?: string;
+    departmentName?: string;
+  }> = [
+    {
+      email: 'admin@dbu.edu.et',
+      fullName: 'System Administrator',
+      role: RoleName.SYSTEM_ADMIN,
+    },
+    {
+      email: 'iac@dbu.edu.et',
+      fullName: 'Initial Appeal Committee',
+      role: RoleName.INITIAL_APPEAL_COMMITTEE,
+    },
+    {
+      email: 'dept.se@dbu.edu.et',
+      fullName: 'Software Engineering Dept Head',
+      role: RoleName.DEPARTMENT,
+      departmentName: 'Software Engineering',
+    },
+    {
+      email: 'dept.cs@dbu.edu.et',
+      fullName: 'Computer Science Dept Head',
+      role: RoleName.DEPARTMENT,
+      departmentName: 'Computer Science',
+    },
+    {
+      email: 'college@dbu.edu.et',
+      fullName: 'College of Computing Dean',
+      role: RoleName.COLLEGE,
+    },
+    {
+      email: 'avp@dbu.edu.et',
+      fullName: 'Academic Vice President',
+      role: RoleName.ACADEMIC_VICE_PRESIDENT,
+    },
+    {
+      email: 'president@dbu.edu.et',
+      fullName: 'University President',
+      role: RoleName.PRESIDENT,
+    },
+    {
+      email: 'altaseb.chernet@dbu.edu.et',
+      fullName: 'Altaseb Chernet',
+      role: RoleName.STUDENT,
+      studentIdNumber: '1601522',
+      departmentName: 'Software Engineering',
+    },
+  ];
+
+  for (const u of seedUsers) {
+    const roleId = roleMap.get(u.role);
+    if (!roleId) {
+      throw new Error(`Missing seeded role: ${u.role}`);
     }
 
-    for (const category of GRIEVANCE_CATEGORIES) {
-      await tx.grievanceCategory.upsert({
-        where: { name: category.name },
-        update: { description: category.description },
-        create: {
-          name: category.name,
-          description: category.description,
-        },
-      });
-    }
-  });
+    const departmentId = u.departmentName ? (departmentMap.get(u.departmentName) ?? null) : null;
+
+    await prisma.user.upsert({
+      where: { email: u.email },
+      update: {
+        fullName: u.fullName,
+        roleId,
+        departmentId,
+        accountStatus: AccountStatus.ACTIVE,
+      },
+      create: {
+        email: u.email,
+        fullName: u.fullName,
+        studentIdNumber: u.studentIdNumber ?? null,
+        passwordHash,
+        roleId,
+        departmentId,
+        accountStatus: AccountStatus.ACTIVE,
+      },
+    });
+  }
 
   console.log(
-    `Seeded ${ROLES.length} roles and ${GRIEVANCE_CATEGORIES.length} grievance categories.`,
+    `Seeded ${ROLES.length} roles, ${DEPARTMENTS.length} departments, ${GRIEVANCE_CATEGORIES.length} categories, and ${seedUsers.length} default users.`,
   );
 }
 
 main()
-  .catch((error: unknown) => {
-    console.error('Error seeding reference data:', error);
-    process.exitCode = 1;
+  .catch((error) => {
+    console.error('Seed failed:', error);
+    process.exit(1);
   })
   .finally(async () => {
     await prisma.$disconnect();
