@@ -13,7 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Alert, LoadingScreen } from '@/components/ui';
+import { Alert, DashboardCasesSkeleton, PageLoadingSkeleton } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { getRoleDisplayName } from '@/lib/auth';
 import { listStudentCases } from '@/lib/cases';
@@ -78,7 +78,7 @@ export default function DashboardPage() {
   }, [caseLoadAttempt, user]);
 
   if (isLoading || !user) {
-    return <LoadingScreen fullPage message="Verifying your session..." />;
+    return <PageLoadingSkeleton label="Verifying your session" />;
   }
 
   const roleLabel = getRoleDisplayName(user.role);
@@ -152,7 +152,7 @@ export default function DashboardPage() {
             </div>
 
             {isCasesLoading ? (
-              <LoadingScreen message="Loading your cases..." />
+              <DashboardCasesSkeleton />
             ) : casesError ? (
               <Alert variant="error" title="Unable to load cases">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -253,10 +253,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <Alert variant="info" title="Session Active" className="mt-6">
-        Your session is authenticated via HTTP-only cookies and verified with
-        the backend API.
-      </Alert>
     </PageContainer>
   );
 }

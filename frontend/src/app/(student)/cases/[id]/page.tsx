@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Download, FileText, ShieldCheck } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Alert, LoadingScreen } from '@/components/ui';
+import { Alert, PageLoadingSkeleton, StudentCaseDetailSkeleton } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/lib/apiClient';
 import { getCaseEvidenceDownloadUrl, getStudentCaseDetail } from '@/lib/cases';
@@ -92,7 +92,7 @@ export default function StudentCaseDetailPage() {
   };
 
   if (isAuthLoading || !user) {
-    return <LoadingScreen fullPage message="Verifying your session..." />;
+    return <PageLoadingSkeleton label="Verifying your session" />;
   }
 
   return (
@@ -102,7 +102,7 @@ export default function StudentCaseDetailPage() {
       maxWidth="2xl"
     >
       {isLoading ? (
-        <LoadingScreen message="Loading case details..." />
+        <StudentCaseDetailSkeleton />
       ) : error ? (
         <Alert variant={errorCode === 'FORBIDDEN' || errorCode === 'CASE_NOT_FOUND' ? 'warning' : 'error'} title="Case unavailable">
           <div className="flex flex-wrap items-center justify-between gap-3">

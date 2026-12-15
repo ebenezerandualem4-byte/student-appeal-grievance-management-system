@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, FileText, Search } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Alert, LoadingScreen } from '@/components/ui';
+import { Alert, PageLoadingSkeleton, StudentCasesSkeleton } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { listStudentCases } from '@/lib/cases';
 import type { CaseListItem, CaseListMeta } from '@/types/case';
@@ -72,7 +72,7 @@ export default function StudentCasesPage() {
       )
     : cases;
 
-  if (isAuthLoading || !user) return <LoadingScreen fullPage message="Verifying your session..." />;
+  if (isAuthLoading || !user) return <PageLoadingSkeleton label="Verifying your session" />;
 
   return (
     <PageContainer title="My Cases" description="View the status and latest updates for your submitted cases." maxWidth="2xl">
@@ -108,7 +108,7 @@ export default function StudentCasesPage() {
       </div>
 
       {isLoading ? (
-        <LoadingScreen message="Loading your cases..." />
+        <StudentCasesSkeleton />
       ) : error ? (
         <Alert variant="error" title="Unable to load cases">
           <div className="flex items-center justify-between gap-3">
