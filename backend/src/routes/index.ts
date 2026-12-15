@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { env } from '../config/env';
 import authRouter from './auth.routes';
 import caseRouter from './case.routes';
@@ -21,6 +21,7 @@ router.get('/health', (_req, res) => {
   });
 });
 
+// Authentication, user, case, document, and reference routes
 router.use('/auth', authRouter);
 router.use('/users', userRouter);
 router.use('/cases', caseRouter);

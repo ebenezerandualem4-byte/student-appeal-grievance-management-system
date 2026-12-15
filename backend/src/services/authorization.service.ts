@@ -1,4 +1,4 @@
-import { CaseStage, CaseStatus, DocumentType, RoleName } from '@prisma/client';
+﻿import { CaseStage, CaseStatus, DocumentType, RoleName } from '@prisma/client';
 import { AuthenticatedUser } from '../types/express';
 
 export interface CaseScopeRecord {
@@ -22,10 +22,12 @@ const PRE_DEPARTMENT_STATUSES: readonly CaseStatus[] = [
 ];
 
 /**
- * Evaluates whether an authenticated user is authorized to read/access a specific Case.
- * Enforces NFR-03 (Authorization), NFR-04 (Confidentiality), and BR-02 / BR-09.
+ * Checks whether an authenticated user can access a case.
  */
-export function canAccessCase(user: AuthenticatedUser, caseRecord: CaseScopeRecord): boolean {
+export function canAccessCase(
+  user: AuthenticatedUser,
+  caseRecord: CaseScopeRecord,
+): boolean {
   switch (user.role) {
     case RoleName.STUDENT:
       return caseRecord.studentId === user.id;
@@ -37,7 +39,6 @@ export function canAccessCase(user: AuthenticatedUser, caseRecord: CaseScopeReco
       );
 
     case RoleName.DEPARTMENT:
-      // Department users can only access cases in their own department that have been forwarded to/past Department
       return (
         Boolean(user.departmentId) &&
         caseRecord.departmentId === user.departmentId &&
@@ -57,7 +58,6 @@ export function canAccessCase(user: AuthenticatedUser, caseRecord: CaseScopeReco
       );
 
     case RoleName.SYSTEM_ADMIN:
-      // System Admin manages accounts/config/reports; confidential case contents remain restricted
       return false;
 
     default:
@@ -66,8 +66,8 @@ export function canAccessCase(user: AuthenticatedUser, caseRecord: CaseScopeReco
 }
 
 /**
- * Evaluates whether an authenticated user can generate a signed download URL for a Document.
- * Enforces SDD Section 5.7 (same authorization as parent Case, plus student confidentiality).
+ * Checks whether an authenticated user can download a document.
+ * Access to the parent case is required.
  */
 export function canDownloadDocument(
   user: AuthenticatedUser,
@@ -77,9 +77,10 @@ export function canDownloadDocument(
     return false;
   }
 
-  // Students can download their own uploaded evidence; internal investigation reports
-  // are only accessible to staff/authorities unless explicitly shared via decisions.
-  if (user.role === RoleName.STUDENT && document.documentType === DocumentType.INVESTIGATION_REPORT) {
+  if (
+    user.role === RoleName.STUDENT &&
+    document.documentType === DocumentType.INVESTIGATION_REPORT
+  ) {
     return false;
   }
 
@@ -87,7 +88,7 @@ export function canDownloadDocument(
 }
 
 /**
- * Evaluates whether an authenticated user owns a notification.
+ * Checks whether an authenticated user owns a notification.
  */
 export function canAccessNotification(
   user: AuthenticatedUser,

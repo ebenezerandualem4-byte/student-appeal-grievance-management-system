@@ -1,4 +1,4 @@
-import { NextFunction, Request, RequestHandler, Response } from 'express';
+﻿import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { prisma } from '../config/prisma';
 import {
   canAccessCase,
@@ -13,8 +13,7 @@ function getParam(req: Request, paramKey: string): string | undefined {
 }
 
 /**
- * Verifies the authenticated user is authorized to access the target Case (:id or :caseId).
- * Prevents IDOR by ignoring any user/department IDs in request body and checking DB ownership/scope.
+ * Verifies the authenticated user is authorized to access the target Case.
  */
 export function authorizeCaseAccess(paramKey = 'id'): RequestHandler {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
@@ -55,8 +54,7 @@ export function authorizeCaseAccess(paramKey = 'id'): RequestHandler {
 }
 
 /**
- * Verifies the authenticated user is authorized to download / generate a signed URL
- * for the target Document (:docId).
+ * Verifies the authenticated user is authorized to download a Document.
  */
 export function authorizeDocumentAccess(paramKey = 'docId'): RequestHandler {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
@@ -70,7 +68,7 @@ export function authorizeDocumentAccess(paramKey = 'docId'): RequestHandler {
         throw new ApiError(400, 'BAD_REQUEST', 'Document ID is required');
       }
 
-      const doc = await prisma.document.findUnique({
+      const document = await prisma.document.findUnique({
         where: { id: docId },
         select: {
           id: true,
@@ -88,11 +86,11 @@ export function authorizeDocumentAccess(paramKey = 'docId'): RequestHandler {
         },
       });
 
-      if (!doc) {
+      if (!document) {
         throw new ApiError(404, 'DOCUMENT_NOT_FOUND', 'Document not found');
       }
 
-      if (!canDownloadDocument(req.user, doc)) {
+      if (!canDownloadDocument(req.user, document)) {
         throw new ApiError(
           403,
           'FORBIDDEN',
@@ -108,7 +106,7 @@ export function authorizeDocumentAccess(paramKey = 'docId'): RequestHandler {
 }
 
 /**
- * Verifies the authenticated user owns the target Notification (:id).
+ * Verifies the authenticated user owns the target Notification.
  */
 export function authorizeNotificationAccess(paramKey = 'id'): RequestHandler {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
