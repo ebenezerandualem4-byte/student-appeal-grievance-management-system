@@ -121,15 +121,17 @@ model GrievanceCategory {
 }
 
 model Case {
-  id             String     @id @default(cuid())
-  caseNumber     String     @unique
-  title          String
-  description    String
-  currentStatus  CaseStatus @default(SUBMITTED)
-  currentLevel   CaseStage  @default(INITIAL_APPEAL_COMMITTEE)
-  submissionDate DateTime   @default(now())
-  closedAt       DateTime?
-  updatedAt      DateTime   @updatedAt
+  id                     String     @id @default(cuid())
+  caseNumber             String     @unique
+  title                  String
+  description            String
+  currentStatus          CaseStatus @default(SUBMITTED)
+  currentLevel           CaseStage  @default(INITIAL_APPEAL_COMMITTEE)
+  idempotencyKey         String?
+  idempotencyRequestHash String?
+  submissionDate         DateTime   @default(now())
+  closedAt               DateTime?
+  updatedAt              DateTime   @updatedAt
 
   studentId    String
   student      User              @relation("StudentCases", fields: [studentId], references: [id], onDelete: Restrict)
@@ -146,6 +148,7 @@ model Case {
   histories            CaseHistory[]
   courtReferral        CourtReferral?
 
+  @@unique([studentId, idempotencyKey])
   @@index([studentId, submissionDate])
   @@index([departmentId, currentLevel])
   @@index([currentLevel, submissionDate])

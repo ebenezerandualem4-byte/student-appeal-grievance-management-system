@@ -1,0 +1,245 @@
+import { createHash } from 'node:crypto';
+import { CaseStage, CaseStatus } from '@prisma/client';
+import { prisma } from '../config/prisma';
+import { caseModel } from '../models/case.model';
+import { ApiError } from '../utils/apiError';
+import { generateNextCaseNumber, getCaseNumberPrefix } from '../utils/caseNumber';
+import { CreateCaseInput } from '../validators/case.validator';
+import { notificationService } from './notification.service';
+import { referenceService } from './reference.service';
+
+const MAX_TITLE_LENGTH = 80;
+const MAX_CASE_NUMBER_RETRIES = 5;
+const MAX_IDEMPOTENCY_RECOVERY_ATTEMPTS = 3;
+const IDEMPOTENCY_RECOVERY_DELAY_MS = 15;
+
+export interface SubmittedCase {
+  id: string;
+  caseNumber: string;
+  title: string;
+  description: string;
+  currentStatus: CaseStatus;
+  currentLevel: CaseStage;
+  departmentId: string;
+  categoryId: string;
+  submissionDate: Date;
+}
+
+export interface SubmitCaseResult {
+  case: SubmittedCase;
+  replayed: boolean;
+}
+
+export function deriveCaseTitle(description: string): string {
+  const normalized = description.trim().replace(/\s+/g, ' ');
+  if (normalized.length <= MAX_TITLE_LENGTH) {
+    return normalized;
+  }
+
+  return `${normalized.slice(0, MAX_TITLE_LENGTH - 3).trimEnd()}...`;
+}
+
+export function computeCaseRequestHash(input: CreateCaseInput): string {
+  const canonicalPayload = JSON.stringify({
+    departmentId: input.departmentId.trim(),
+    categoryId: input.categoryId.trim(),
+    description: input.description.trim(),
+  });
+
+  return createHash('sha256').update(canonicalPayload, 'utf8').digest('hex');
+}
+
+function getPrismaUniqueTargets(error: unknown): string[] | null {
+  if (typeof error !== 'object' || error === null) {
+    return null;
+  }
+
+  const prismaError = error as { code?: unknown; meta?: { target?: unknown } };
+  if (prismaError.code !== 'P2002') {
+    return null;
+  }
+
+  const target = prismaError.meta?.target;
+  if (Array.isArray(target)) {
+    return target.filter((t): t is string => typeof t === 'string');
+  }
+
+  if (typeof target === 'string') {
+    return [target];
+  }
+
+  return [];
+}
+
+function isCaseNumberUniqueConflict(error: unknown): boolean {
+  const targets = getPrismaUniqueTargets(error);
+  if (!targets) {
+    return false;
+  }
+
+  return (
+    targets.some((t) => t === 'caseNumber' || t.includes('Case_caseNumber_key')) &&
+    !targets.some((t) => t === 'idempotencyKey' || t.includes('idempotencyKey'))
+  );
+}
+
+function isIdempotencyUniqueConflict(error: unknown): boolean {
+  const targets = getPrismaUniqueTargets(error);
+  if (!targets) {
+    return false;
+  }
+
+  return targets.some((t) => t === 'idempotencyKey' || t.includes('idempotencyKey'));
+}
+
+function toSubmittedCase(
+  record: SubmittedCase & { idempotencyRequestHash?: unknown },
+): SubmittedCase {
+  return {
+    id: record.id,
+    caseNumber: record.caseNumber,
+    title: record.title,
+    description: record.description,
+    currentStatus: record.currentStatus,
+    currentLevel: record.currentLevel,
+    departmentId: record.departmentId,
+    categoryId: record.categoryId,
+    submissionDate: record.submissionDate,
+  };
+}
+
+async function resolveExistingIdempotentCase(
+  studentId: string,
+  idempotencyKey: string,
+  requestHash: string,
+): Promise<SubmitCaseResult | null> {
+  const existing = await caseModel.findByStudentAndIdempotencyKey(studentId, idempotencyKey);
+  if (!existing) {
+    return null;
+  }
+
+  if (existing.idempotencyRequestHash !== requestHash) {
+    throw new ApiError(
+      409,
+      'IDEMPOTENCY_KEY_REUSED',
+      'Idempotency-Key has already been used with a different request payload',
+    );
+  }
+
+  return {
+    case: toSubmittedCase(existing),
+    replayed: true,
+  };
+}
+
+export const caseService = {
+  async submitCase(
+    studentId: string,
+    input: CreateCaseInput,
+    idempotencyKey: string,
+  ): Promise<SubmitCaseResult> {
+    const normalizedInput: CreateCaseInput = {
+      departmentId: input.departmentId.trim(),
+      categoryId: input.categoryId.trim(),
+      description: input.description.trim(),
+    };
+    const requestHash = computeCaseRequestHash(normalizedInput);
+
+    const existingReplay = await resolveExistingIdempotentCase(
+      studentId,
+      idempotencyKey,
+      requestHash,
+    );
+    if (existingReplay) {
+      return existingReplay;
+    }
+
+    await referenceService.assertActiveDepartment(normalizedInput.departmentId);
+    await referenceService.assertActiveCategory(normalizedInput.categoryId);
+
+    const derivedTitle = deriveCaseTitle(normalizedInput.description);
+    let createdCase: SubmittedCase | undefined;
+
+    for (let attempt = 1; attempt <= MAX_CASE_NUMBER_RETRIES; attempt += 1) {
+      try {
+        createdCase = await prisma.$transaction(async (tx) => {
+          const year = new Date().getUTCFullYear();
+          const prefix = getCaseNumberPrefix(year);
+          const latest = await caseModel.findLatestCaseNumberByPrefix(tx, prefix);
+          const caseNumber = generateNextCaseNumber(latest?.caseNumber, year);
+
+          return caseModel.createWithInitialHistory(tx, {
+            caseNumber,
+            title: derivedTitle,
+            description: normalizedInput.description,
+            studentId,
+            departmentId: normalizedInput.departmentId,
+            categoryId: normalizedInput.categoryId,
+            idempotencyKey,
+            idempotencyRequestHash: requestHash,
+          });
+        });
+        break;
+      } catch (error) {
+        if (isIdempotencyUniqueConflict(error)) {
+          for (
+            let recoveryAttempt = 1;
+            recoveryAttempt <= MAX_IDEMPOTENCY_RECOVERY_ATTEMPTS;
+            recoveryAttempt += 1
+          ) {
+            const recovered = await resolveExistingIdempotentCase(
+              studentId,
+              idempotencyKey,
+              requestHash,
+            );
+            if (recovered) {
+              return recovered;
+            }
+
+            if (recoveryAttempt < MAX_IDEMPOTENCY_RECOVERY_ATTEMPTS) {
+              await new Promise((resolve) => setTimeout(resolve, IDEMPOTENCY_RECOVERY_DELAY_MS));
+            }
+          }
+
+          throw new ApiError(
+            409,
+            'IDEMPOTENCY_CONFLICT',
+            'A concurrent submission with this Idempotency-Key could not be resolved. Please retry.',
+          );
+        }
+
+        if (isCaseNumberUniqueConflict(error)) {
+          if (attempt < MAX_CASE_NUMBER_RETRIES) {
+            continue;
+          }
+
+          console.error(
+            `Failed to allocate unique caseNumber after ${MAX_CASE_NUMBER_RETRIES} attempts`,
+          );
+          throw new ApiError(
+            500,
+            'CASE_NUMBER_CONFLICT',
+            'Unable to allocate a unique case number. Please try again.',
+          );
+        }
+
+        throw error;
+      }
+    }
+
+    if (!createdCase) {
+      throw new ApiError(500, 'INTERNAL_SERVER_ERROR', 'Unable to submit case');
+    }
+
+    await notificationService.createCaseSubmittedNotification({
+      studentId,
+      caseId: createdCase.id,
+      caseNumber: createdCase.caseNumber,
+    });
+
+    return {
+      case: createdCase,
+      replayed: false,
+    };
+  },
+};
