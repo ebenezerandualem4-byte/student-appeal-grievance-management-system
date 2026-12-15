@@ -377,6 +377,7 @@ export async function listCases(user: AuthenticatedUser, query: ListCasesQuery) 
         currentStatus: true,
         currentLevel: true,
         submissionDate: true,
+        updatedAt: true,
         closedAt: true,
         department: { select: { id: true, name: true } },
         category: { select: { id: true, name: true } },

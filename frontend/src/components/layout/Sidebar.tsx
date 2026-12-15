@@ -28,6 +28,7 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
   if (role === 'STUDENT') {
     return [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+      { label: 'My Cases', href: '/cases', icon: FolderKanban },
       { label: 'Submit Appeal', href: '/cases/new', icon: FilePlus2 },
     ];
   }
