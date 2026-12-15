@@ -1,0 +1,144 @@
+import { CaseStatus, DocumentType } from '@prisma/client';
+import { prisma } from '../config/prisma';
+import { documentModel } from '../models/document.model';
+import { AuthenticatedUser } from '../types/express';
+import { ApiError } from '../utils/apiError';
+import { MAX_CASE_ATTACHMENTS, validateUploadedFile } from '../utils/fileValidation';
+import { canDownloadDocument } from './authorization.service';
+import { storageService } from './storage.service';
+
+const CLOSED_CASE_STATUSES = new Set<CaseStatus>([
+  CaseStatus.RESOLVED_CLOSED,
+  CaseStatus.COURT_OUTCOME_RECORDED,
+]);
+
+export interface UploadedDocumentMetadata {
+  id: string;
+  caseId: string;
+  documentType: DocumentType;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  uploadDate: Date;
+}
+
+export const documentService = {
+  async uploadStudentEvidence(params: {
+    caseId: string;
+    studentId: string;
+    requestedDocumentType?: unknown;
+    file:
+      | {
+          originalname: string;
+          mimetype: string;
+          size: number;
+          buffer: Buffer;
+        }
+      | undefined;
+  }): Promise<UploadedDocumentMetadata> {
+    if (
+      params.requestedDocumentType !== undefined &&
+      params.requestedDocumentType !== '' &&
+      params.requestedDocumentType !== DocumentType.EVIDENCE
+    ) {
+      throw new ApiError(
+        400,
+        'INVALID_DOCUMENT_TYPE',
+        'Students may only upload EVIDENCE documents',
+      );
+    }
+
+    const caseRecord = await documentModel.findCaseForUpload(params.caseId);
+    if (!caseRecord) {
+      throw new ApiError(404, 'CASE_NOT_FOUND', 'Case not found');
+    }
+
+    if (caseRecord.studentId !== params.studentId) {
+      throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to access this case');
+    }
+
+    if (CLOSED_CASE_STATUSES.has(caseRecord.currentStatus)) {
+      throw new ApiError(400, 'CASE_CLOSED', 'Cannot upload evidence to a closed case');
+    }
+
+    const validatedFile = validateUploadedFile(params.file);
+
+    const existingCount = await documentModel.countByCaseId(params.caseId);
+    if (existingCount >= MAX_CASE_ATTACHMENTS) {
+      throw new ApiError(
+        400,
+        'ATTACHMENT_LIMIT_EXCEEDED',
+        `Maximum of ${MAX_CASE_ATTACHMENTS} documents per case reached`,
+      );
+    }
+
+    const storagePath = storageService.buildStoragePath(
+      params.caseId,
+      validatedFile.sanitizedFileName,
+    );
+
+    await storageService.uploadFile({
+      storagePath,
+      buffer: validatedFile.buffer,
+      mimeType: validatedFile.mimeType,
+    });
+
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const locked = await documentModel.lockCaseAndCountDocuments(tx, params.caseId);
+        if (!locked) {
+          throw new ApiError(404, 'CASE_NOT_FOUND', 'Case not found');
+        }
+
+        if (CLOSED_CASE_STATUSES.has(locked.currentStatus)) {
+          throw new ApiError(400, 'CASE_CLOSED', 'Cannot upload evidence to a closed case');
+        }
+
+        if (locked.documentCount >= MAX_CASE_ATTACHMENTS) {
+          throw new ApiError(
+            400,
+            'ATTACHMENT_LIMIT_EXCEEDED',
+            `Maximum of ${MAX_CASE_ATTACHMENTS} documents per case reached`,
+          );
+        }
+
+        return documentModel.create(tx, {
+          caseId: params.caseId,
+          uploadedById: params.studentId,
+          documentType: DocumentType.EVIDENCE,
+          fileName: validatedFile.sanitizedFileName,
+          mimeType: validatedFile.mimeType,
+          fileSizeBytes: validatedFile.fileSizeBytes,
+          storagePath,
+        });
+      });
+    } catch (dbError) {
+      try {
+        await storageService.removeFile(storagePath);
+      } catch (cleanupError) {
+        console.error(
+          'Failed to clean up orphaned storage object:',
+          cleanupError instanceof Error ? cleanupError.message : 'Unknown error',
+        );
+      }
+
+      throw dbError;
+    }
+  },
+
+  async getSignedDownloadUrl(params: {
+    docId: string;
+    user: AuthenticatedUser;
+  }): Promise<{ signedUrl: string; expiresInSeconds: number }> {
+    const doc = await documentModel.findByIdWithCase(params.docId);
+    if (!doc) {
+      throw new ApiError(404, 'DOCUMENT_NOT_FOUND', 'Document not found');
+    }
+
+    if (!canDownloadDocument(params.user, doc)) {
+      throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to access this document');
+    }
+
+    return storageService.createSignedDownloadUrl(doc.storagePath);
+  },
+};
