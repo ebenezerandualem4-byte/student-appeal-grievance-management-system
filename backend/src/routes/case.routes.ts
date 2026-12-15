@@ -1,0 +1,32 @@
+import { Router } from 'express';
+import { RoleName } from '@prisma/client';
+import { caseController } from '../controllers/case.controller';
+import { documentController } from '../controllers/document.controller';
+import { authenticate } from '../middlewares/authenticate';
+import { authorize } from '../middlewares/authorize';
+import { authorizeCaseAccess } from '../middlewares/scopeGuard';
+import { uploadSingleEvidence } from '../middlewares/upload';
+import { validateBody } from '../middlewares/validate';
+import { createCaseSchema, validateIdempotencyKey } from '../validators/case.validator';
+
+const caseRouter = Router();
+
+caseRouter.post(
+  '/',
+  authenticate,
+  authorize(RoleName.STUDENT),
+  validateIdempotencyKey,
+  validateBody(createCaseSchema),
+  caseController.createCase,
+);
+
+caseRouter.post(
+  '/:id/documents',
+  authenticate,
+  authorize(RoleName.STUDENT),
+  authorizeCaseAccess('id'),
+  uploadSingleEvidence,
+  documentController.uploadEvidence,
+);
+
+export default caseRouter;

@@ -1,104 +1,281 @@
-
-import { randomUUID } from 'crypto';
+﻿import { CaseStatus, DocumentType } from '@prisma/client';
+import { fromBuffer } from 'file-type';
 import path from 'path';
 import { prisma } from '../config/prisma';
-import { supabase } from '../config/supabase';
-import { env } from '../config/env';
+import { documentModel } from '../models/document.model';
+import { AuthenticatedUser } from '../types/express';
 import { ApiError } from '../utils/apiError';
-import { validateDocumentFile } from '../validators/document.validator';
+import {
+  MAX_CASE_ATTACHMENTS,
+  MAX_FILE_SIZE_BYTES,
+  sanitizeFileName,
+  validateUploadedFile,
+} from '../utils/fileValidation';
+import { canDownloadDocument } from './authorization.service';
+import { storageService } from './storage.service';
 
-interface UploadDocumentInput {
-  caseId: string;
-  uploadedById: string;
-  file: Express.Multer.File;
-  documentType?: 'EVIDENCE' | 'INVESTIGATION_REPORT';
-}
+const CLOSED_CASE_STATUSES = new Set<CaseStatus>([
+  CaseStatus.RESOLVED_CLOSED,
+  CaseStatus.COURT_OUTCOME_RECORDED,
+]);
 
-export async function uploadDocument(
-  input: UploadDocumentInput,
-) {
-  const validated = await validateDocumentFile(input.file);
+const EXPECTED_FILE_TYPES = {
+  'application/pdf': { extension: 'pdf', mime: 'application/pdf' },
+  'image/jpeg': { extension: 'jpg', mime: 'image/jpeg' },
+  'image/png': { extension: 'png', mime: 'image/png' },
+} as const;
 
-  const existingCase = await prisma.case.findUnique({
-    where: { id: input.caseId },
-    select: { id: true },
-  });
-
-  if (!existingCase) {
-    throw new ApiError(
-      404,
-      'CASE_NOT_FOUND',
-      'Case not found.',
-    );
-  }
-
-  const storagePath = [
-    input.caseId,
-    `${randomUUID()}.${validated.extension}`,
-  ].join('/');
-
-  const safeFileName = path
-    .basename(input.file.originalname.replace(/\\/g, '/'))
-    .replace(/[\u0000-\u001F\u007F]/g, '') // eslint-disable-line no-control-regex
-    .trim()
-    .slice(0, 255);
-
-  if (!safeFileName) {
+async function validateEvidenceBinary(
+  file: {
+    originalname: string;
+    mimetype: string;
+    size: number;
+    buffer: Buffer;
+  },
+): Promise<void> {
+  if (
+    !Buffer.isBuffer(file.buffer) ||
+    file.buffer.length === 0 ||
+    file.size <= 0 ||
+    file.size > MAX_FILE_SIZE_BYTES ||
+    file.buffer.length > MAX_FILE_SIZE_BYTES
+  ) {
     throw new ApiError(
       400,
-      'INVALID_FILE_NAME',
-      'The uploaded file must have a valid filename.',
+      'INVALID_FILE_SIZE',
+      'File must be greater than 0 bytes and no larger than 10 MB.',
     );
   }
 
-  const { error: uploadError } = await supabase.storage
-    .from(env.SUPABASE_STORAGE_BUCKET)
-    .upload(storagePath, input.file.buffer, {
-      contentType: validated.mimeType,
-      upsert: false,
-    });
+  const expected =
+    EXPECTED_FILE_TYPES[
+      file.mimetype as keyof typeof EXPECTED_FILE_TYPES
+    ];
 
-  if (uploadError) {
+  if (!expected) {
     throw new ApiError(
-      500,
-      'DOCUMENT_UPLOAD_FAILED',
-      'The document could not be uploaded.',
+      400,
+      'UNSUPPORTED_FILE_TYPE',
+      'Only PDF, JPEG, and PNG files are allowed.',
     );
   }
+
+  const extension = path
+    .extname(file.originalname.replace(/\\/g, '/'))
+    .toLowerCase();
+
+  const allowedExtensions =
+    expected.extension === 'jpg'
+      ? ['.jpg', '.jpeg']
+      : [`.${expected.extension}`];
+
+  if (!allowedExtensions.includes(extension)) {
+    throw new ApiError(
+      400,
+      'FILE_EXTENSION_MISMATCH',
+      'The file extension does not match its declared MIME type.',
+    );
+  }
+
+  let detected;
 
   try {
-    const document = await prisma.document.create({
-      data: {
-        caseId: input.caseId,
-        uploadedById: input.uploadedById,
-        documentType: input.documentType ?? 'EVIDENCE',
-        fileName: safeFileName,
-        mimeType: validated.mimeType,
-        fileSizeBytes: input.file.size,
-        storagePath,
-      },
-    });
-
-    return document;
+    detected = await fromBuffer(file.buffer);
   } catch {
-    // Attempt cleanup without hiding the original database failure.
-    try {
-      const { error: cleanupError } = await supabase.storage
-        .from(env.SUPABASE_STORAGE_BUCKET)
-        .remove([storagePath]);
-
-      if (cleanupError) {
-        // Do not expose storage details or credentials.
-        // A failed cleanup may require later orphan-file reconciliation.
-      }
-    } catch {
-      // Preserve the original metadata failure.
-    }
-
     throw new ApiError(
-      500,
-      'DOCUMENT_METADATA_FAILED',
-      'The document metadata could not be saved.',
+      400,
+      'INVALID_FILE_CONTENT',
+      'The uploaded file content is invalid or incomplete.',
+    );
+  }
+
+  if (
+    !detected ||
+    detected.mime !== expected.mime ||
+    detected.ext !== expected.extension
+  ) {
+    throw new ApiError(
+      400,
+      'FILE_CONTENT_MISMATCH',
+      'The file content does not match its declared MIME type.',
     );
   }
 }
+
+export interface UploadedDocumentMetadata {
+  id: string;
+  caseId: string;
+  documentType: DocumentType;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  uploadDate: Date;
+}
+
+export const documentService = {
+  async uploadStudentEvidence(params: {
+    caseId: string;
+    studentId: string;
+    requestedDocumentType?: unknown;
+    file:
+      | {
+          originalname: string;
+          mimetype: string;
+          size: number;
+          buffer: Buffer;
+        }
+      | undefined;
+  }): Promise<UploadedDocumentMetadata> {
+    if (
+      params.requestedDocumentType !== undefined &&
+      params.requestedDocumentType !== '' &&
+      params.requestedDocumentType !== DocumentType.EVIDENCE
+    ) {
+      throw new ApiError(
+        400,
+        'INVALID_DOCUMENT_TYPE',
+        'Students may only upload EVIDENCE documents',
+      );
+    }
+
+    const caseRecord = await documentModel.findCaseForUpload(params.caseId);
+
+    if (!caseRecord) {
+      throw new ApiError(404, 'CASE_NOT_FOUND', 'Case not found');
+    }
+
+    if (caseRecord.studentId !== params.studentId) {
+      throw new ApiError(
+        403,
+        'FORBIDDEN',
+        'You do not have permission to access this case',
+      );
+    }
+
+    if (CLOSED_CASE_STATUSES.has(caseRecord.currentStatus)) {
+      throw new ApiError(
+        400,
+        'CASE_CLOSED',
+        'Cannot upload evidence to a closed case',
+      );
+    }
+
+    const validatedFile = validateUploadedFile(params.file);
+
+    if (!params.file) {
+      throw new ApiError(
+        400,
+        'FILE_REQUIRED',
+        'A supporting evidence file is required',
+      );
+    }
+
+    await validateEvidenceBinary(params.file);
+
+    const sanitizedFileName = sanitizeFileName(
+      params.file.originalname.replace(/\\/g, '/'),
+    );
+
+    if (!sanitizedFileName) {
+      throw new ApiError(
+        400,
+        'INVALID_FILE_NAME',
+        'The uploaded file must have a valid filename.',
+      );
+    }
+
+    const existingCount = await documentModel.countByCaseId(params.caseId);
+
+    if (existingCount >= MAX_CASE_ATTACHMENTS) {
+      throw new ApiError(
+        400,
+        'ATTACHMENT_LIMIT_EXCEEDED',
+        `Maximum of ${MAX_CASE_ATTACHMENTS} documents per case reached`,
+      );
+    }
+
+    const storagePath = storageService.buildStoragePath(
+      params.caseId,
+      sanitizedFileName,
+    );
+
+    await storageService.uploadFile({
+      storagePath,
+      buffer: validatedFile.buffer,
+      mimeType: validatedFile.mimeType,
+    });
+
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const locked = await documentModel.lockCaseAndCountDocuments(
+          tx,
+          params.caseId,
+        );
+
+        if (!locked) {
+          throw new ApiError(404, 'CASE_NOT_FOUND', 'Case not found');
+        }
+
+        if (CLOSED_CASE_STATUSES.has(locked.currentStatus)) {
+          throw new ApiError(
+            400,
+            'CASE_CLOSED',
+            'Cannot upload evidence to a closed case',
+          );
+        }
+
+        if (locked.documentCount >= MAX_CASE_ATTACHMENTS) {
+          throw new ApiError(
+            400,
+            'ATTACHMENT_LIMIT_EXCEEDED',
+            `Maximum of ${MAX_CASE_ATTACHMENTS} documents per case reached`,
+          );
+        }
+
+        return documentModel.create(tx, {
+          caseId: params.caseId,
+          uploadedById: params.studentId,
+          documentType: DocumentType.EVIDENCE,
+          fileName: sanitizedFileName,
+          mimeType: validatedFile.mimeType,
+          fileSizeBytes: validatedFile.fileSizeBytes,
+          storagePath,
+        });
+      });
+    } catch (dbError) {
+      try {
+        await storageService.removeFile(storagePath);
+      } catch (cleanupError) {
+        console.error(
+          'Failed to clean up orphaned storage object:',
+          cleanupError instanceof Error
+            ? cleanupError.message
+            : 'Unknown error',
+        );
+      }
+
+      throw dbError;
+    }
+  },
+
+  async getSignedDownloadUrl(params: {
+    docId: string;
+    user: AuthenticatedUser;
+  }): Promise<{ signedUrl: string; expiresInSeconds: number }> {
+    const doc = await documentModel.findByIdWithCase(params.docId);
+
+    if (!doc) {
+      throw new ApiError(404, 'DOCUMENT_NOT_FOUND', 'Document not found');
+    }
+
+    if (!canDownloadDocument(params.user, doc)) {
+      throw new ApiError(
+        403,
+        'FORBIDDEN',
+        'You do not have permission to access this document',
+      );
+    }
+
+    return storageService.createSignedDownloadUrl(doc.storagePath);
+  },
+};

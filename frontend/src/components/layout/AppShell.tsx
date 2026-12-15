@@ -30,6 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, isAuthenticated } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   const isAuthPage = AUTH_PATHS.some((route) => pathname.startsWith(route));
   const showSidebar = Boolean(isAuthenticated && user && !isAuthPage);
@@ -39,7 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen flex-col bg-page">
         <TopInfoBar />
         <header className="border-b border-white/10 bg-brand-header text-on-brand">
-          <div className="relative mx-auto flex min-h-16 max-w-screen-2xl items-center gap-4 px-4 py-2 sm:px-6 lg:px-8">
+          <div className="relative flex min-h-16 w-full items-center gap-4 px-4 py-2 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3 sm:gap-4">
               <div className="flex h-10 w-12 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 p-1">
                 <DbuLogo compact className="h-8 w-10" />
@@ -48,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <p className="font-display truncate text-lg font-bold leading-tight text-gold-500 sm:text-xl">
                   Debre Berhan University
                 </p>
-                <p className="mt-1 truncate text-xs font-medium text-slate-200 sm:text-sm">
+                <p className="mt-1 truncate text-xs font-medium text-on-brand/90 sm:text-sm">
                   Student Appeal &amp; Grievance Management System
                 </p>
               </div>
@@ -78,6 +79,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {showSidebar && user && (
           <Sidebar
             role={user.role}
+            user={user}
+            isCollapsed={isSidebarCollapsed}
+            onToggleCollapsed={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
             isMobileOpen={isMobileMenuOpen}
             onCloseMobile={() => setIsMobileMenuOpen(false)}
           />

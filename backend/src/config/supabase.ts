@@ -1,4 +1,3 @@
-
 import { createClient } from '@supabase/supabase-js';
 import { env } from './env';
 
@@ -16,6 +15,11 @@ export const supabase = createClient(
   },
 );
 
+// Compatibility exports used by the main branch storage services.
+export const STORAGE_BUCKET = env.SUPABASE_STORAGE_BUCKET;
+export const supabaseAdmin = supabase;
+
+// Verify that the evidence storage bucket exists and is private.
 export async function verifyPrivateStorageBucket(): Promise<void> {
   const { data, error } = await supabase.storage.listBuckets();
 
@@ -24,18 +28,18 @@ export async function verifyPrivateStorageBucket(): Promise<void> {
   }
 
   const bucket = data?.find(
-    (candidate) => candidate.name === env.SUPABASE_STORAGE_BUCKET,
+    (candidate) => candidate.name === STORAGE_BUCKET,
   );
 
   if (!bucket) {
     throw new Error(
-      `Supabase Storage bucket "${env.SUPABASE_STORAGE_BUCKET}" does not exist. Configure it manually in the Supabase dashboard.`,
+      `Supabase Storage bucket "${STORAGE_BUCKET}" does not exist. Configure it manually in the Supabase dashboard.`,
     );
   }
 
   if (bucket.public) {
     throw new Error(
-      `Supabase Storage bucket "${env.SUPABASE_STORAGE_BUCKET}" must be private.`,
+      `Supabase Storage bucket "${STORAGE_BUCKET}" must be private.`,
     );
   }
 }

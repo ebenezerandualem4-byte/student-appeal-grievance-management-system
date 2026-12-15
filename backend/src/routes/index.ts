@@ -1,16 +1,8 @@
 ﻿import { Router } from 'express';
 import { env } from '../config/env';
-import { authenticate } from '../middlewares/authenticate';
-import {
-  authorizeCaseAccess,
-  authorizeDocumentAccess,
-} from '../middlewares/scopeGuard';
-import { documentUpload } from '../middlewares/document-upload.middleware';
-import {
-  downloadDocumentHandler,
-  uploadEvidenceHandler,
-} from '../controllers/document.controller';
 import authRouter from './auth.routes';
+import caseRouter from './case.routes';
+import documentRouter from './document.routes';
 import referenceRouter from './reference.routes';
 import userRouter from './user.routes';
 
@@ -28,34 +20,11 @@ router.get('/health', (_req, res) => {
   });
 });
 
-// Authentication, user, and reference routes
+// Authentication, user, case, document, and reference routes
 router.use('/auth', authRouter);
 router.use('/users', userRouter);
+router.use('/cases', caseRouter);
+router.use('/documents', documentRouter);
 router.use(referenceRouter);
-
-// Issue 09: Private evidence upload
-router.post(
-  '/cases/:caseId/documents',
-  authenticate,
-  authorizeCaseAccess('caseId'),
-  documentUpload.single('file'),
-  uploadEvidenceHandler,
-);
-
-router.post(
-  '/cases/:caseId/documents/upload',
-  authenticate,
-  authorizeCaseAccess('caseId'),
-  documentUpload.single('file'),
-  uploadEvidenceHandler,
-);
-
-// Issue 09: Authorized document download
-router.get(
-  '/documents/:docId/download',
-  authenticate,
-  authorizeDocumentAccess('docId'),
-  downloadDocumentHandler,
-);
 
 export default router;

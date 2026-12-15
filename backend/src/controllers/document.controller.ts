@@ -1,44 +1,58 @@
-import { Request, Response, NextFunction } from 'express';
+﻿import { NextFunction, Request, Response } from 'express';
+import { documentService } from '../services/document.service';
 import { ApiError } from '../utils/apiError';
-import { uploadDocument } from '../services/document.service';
-import { createDocumentDownloadUrl } from '../services/document-download.service';
 
-export async function uploadEvidenceHandler(
+function getSingleParam(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) {
+    return value[0] ?? '';
+  }
+
+  return value ?? '';
+}
+
+function getRequestedDocumentType(req: Request): unknown {
+  if (req.body && typeof req.body === 'object') {
+    return (req.body as { documentType?: unknown }).documentType;
+  }
+
+  return undefined;
+}
+
+async function uploadEvidenceForCase(
   req: Request,
   res: Response,
   next: NextFunction,
+  paramName: 'id' | 'caseId',
 ): Promise<void> {
   try {
     if (!req.user) {
       throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
     }
 
-    if (!req.file) {
-      throw new ApiError(400, 'INVALID_FILE', 'A valid file is required');
-    }
+    const caseId = getSingleParam(req.params[paramName]);
 
-    const caseParam = req.params.caseId;
-    const caseId = Array.isArray(caseParam) ? caseParam[0] : caseParam;
     if (!caseId) {
       throw new ApiError(400, 'BAD_REQUEST', 'Case ID is required');
     }
 
-    const document = await uploadDocument({
+    const createdDocument = await documentService.uploadStudentEvidence({
       caseId,
-      uploadedById: req.user.id,
+      studentId: req.user.id,
+      requestedDocumentType: getRequestedDocumentType(req),
       file: req.file,
     });
 
     res.status(201).json({
       success: true,
-      data: document,
+      message: 'Evidence uploaded successfully',
+      data: createdDocument,
     });
   } catch (error) {
     next(error);
   }
 }
 
-export async function downloadDocumentHandler(
+async function downloadDocumentForUser(
   req: Request,
   res: Response,
   next: NextFunction,
@@ -48,13 +62,17 @@ export async function downloadDocumentHandler(
       throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
     }
 
-    const docParam = req.params.docId;
-    const docId = Array.isArray(docParam) ? docParam[0] : docParam;
+    const docId = getSingleParam(req.params.docId);
+
     if (!docId) {
       throw new ApiError(400, 'BAD_REQUEST', 'Document ID is required');
     }
 
-    const download = await createDocumentDownloadUrl(docId, req.user);
+    const download = await documentService.getSignedDownloadUrl({
+      docId,
+      user: req.user,
+    });
+
     res.status(200).json({
       success: true,
       data: download,
@@ -62,4 +80,40 @@ export async function downloadDocumentHandler(
   } catch (error) {
     next(error);
   }
+}
+
+// Main-branch controller interface.
+export const documentController = {
+  uploadEvidence(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    return uploadEvidenceForCase(req, res, next, 'id');
+  },
+
+  downloadDocument(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    return downloadDocumentForUser(req, res, next);
+  },
+};
+
+// Issue 09 controller exports retained for compatibility with routes/index.ts.
+export function uploadEvidenceHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  return uploadEvidenceForCase(req, res, next, 'caseId');
+}
+
+export function downloadDocumentHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  return downloadDocumentForUser(req, res, next);
 }

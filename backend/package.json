@@ -4,14 +4,19 @@
   "private": true,
   "description": "Backend API (Express + Prisma + TypeScript MVC) for Student Appeal & Grievance Management System",
   "main": "dist/server.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "lint": "eslint src tests --ext .ts",
+    "lint": "eslint src tests",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run tests/unit tests/integration",
+    "test:db": "vitest run --no-file-parallelism tests/db",
+    "test:storage": "vitest run tests/db/document.storage.db.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "prisma:migrate:dev": "prisma migrate dev",
@@ -35,10 +40,11 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "swagger-ui-express": "^5.0.1",
-    "yamljs": "^0.3.0",
-    "zod": "^3.24.2"
+    "yamljs": "^0.1.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/bcryptjs": "^3.0.0",
     "@types/cookie-parser": "^1.4.8",
     "@types/cors": "^2.8.17",
@@ -51,13 +57,14 @@
     "@types/yamljs": "^0.2.34",
     "@typescript-eslint/eslint-plugin": "^8.26.1",
     "@typescript-eslint/parser": "^8.26.1",
-    "eslint": "^8.57.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "isexe": "^4.0.0",
     "prettier": "^3.5.3",
     "prisma": "^6.5.0",
     "supertest": "^7.0.0",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
-    "vitest": "^3.0.8"
+    "vitest": "^5.1.2"
   }
 }
