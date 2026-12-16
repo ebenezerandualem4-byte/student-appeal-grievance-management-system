@@ -59,10 +59,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         className={`inline-flex cursor-pointer items-center justify-center font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-70 ${variantClasses[variant]} ${sizeClasses[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
         {...props}
       >
-        {isLoading && (
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+        {isLoading ? (
+          <>
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+            <span>{loadingText ?? children}</span>
+          </>
+        ) : (
+          children
         )}
-        <span>{isLoading && loadingText ? loadingText : children}</span>
       </button>
     );
   },
