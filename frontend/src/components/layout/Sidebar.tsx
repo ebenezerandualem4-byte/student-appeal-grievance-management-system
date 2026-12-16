@@ -42,6 +42,12 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
     ];
   }
 
+  if (role === 'INITIAL_APPEAL_COMMITTEE') {
+    return [
+      { label: 'IAC Queue', href: '/iac', icon: FolderKanban },
+    ];
+  }
+
   return [
     { label: 'Review Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { label: 'Case Queue', href: '/dashboard#cases', icon: FolderKanban },

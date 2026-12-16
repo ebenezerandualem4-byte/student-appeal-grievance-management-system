@@ -46,6 +46,8 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!isLoading && !user) {
       router.replace('/login');
+    } else if (!isLoading && user?.role === 'INITIAL_APPEAL_COMMITTEE') {
+      router.replace('/iac');
     }
   }, [isLoading, user, router]);
 
@@ -77,7 +79,7 @@ export default function DashboardPage() {
     };
   }, [caseLoadAttempt, user]);
 
-  if (isLoading || !user) {
+  if (isLoading || !user || user.role === 'INITIAL_APPEAL_COMMITTEE') {
     return <PageLoadingSkeleton label="Verifying your session" />;
   }
 
