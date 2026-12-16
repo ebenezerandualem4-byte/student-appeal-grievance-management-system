@@ -129,11 +129,12 @@ describe('buildCaseScopeWhere', () => {
     });
   });
 
-  it('limits department users to their own department', () => {
+  it('limits department users to their own department queue', () => {
     expect(buildCaseScopeWhere(actor(RoleName.DEPARTMENT, { departmentId: 'dept-1' }))).toEqual({
       departmentId: 'dept-1',
+      currentLevel: CaseStage.DEPARTMENT,
       currentStatus: {
-        notIn: [CaseStatus.SUBMITTED, CaseStatus.UNDER_INVESTIGATION],
+        in: [CaseStatus.FORWARDED_TO_DEPARTMENT, CaseStatus.DEPARTMENT_REVIEW],
       },
     });
   });
