@@ -113,8 +113,10 @@ export default function ProfilePage() {
     setSuccessMessage(null);
 
     const trimmedName = fullName.trim();
-    if (trimmedName.length < 2) {
-      setFieldErrors({ fullName: 'Full name must be at least 2 characters.' });
+    if (trimmedName.length < 2 || trimmedName.length > 100) {
+      setFieldErrors({
+        fullName: 'Full name must be between 2 and 100 characters.',
+      });
       return;
     }
 
@@ -204,6 +206,7 @@ export default function ProfilePage() {
               autoComplete="name"
               required
               value={fullName}
+              maxLength={100}
               onChange={(event) => {
                 setFullName(event.target.value);
                 setFieldErrors((current) => ({ ...current, fullName: undefined }));

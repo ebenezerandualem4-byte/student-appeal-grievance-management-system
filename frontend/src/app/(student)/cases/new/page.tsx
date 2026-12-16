@@ -85,7 +85,10 @@ function validateEvidenceFiles(files: File[]): string | null {
     const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
     const expectedMimeType = ALLOWED_FILE_TYPES[extension];
 
-    if (!expectedMimeType || (file.type && file.type !== expectedMimeType)) {
+    if (
+      !expectedMimeType ||
+      file.type.toLowerCase() !== expectedMimeType
+    ) {
       return 'Evidence must be a PDF, JPEG, or PNG file.';
     }
 
@@ -108,10 +111,14 @@ function getUploadErrorMessage(error: unknown): string {
 
   switch (error.code) {
     case 'FILE_TOO_LARGE':
-      return 'This file exceeds the 10 MB limit.';
+    case 'INVALID_FILE_SIZE':
+      return 'This file is empty or exceeds the 10 MB limit.';
     case 'UNSUPPORTED_FILE_TYPE':
     case 'FILE_TYPE_MISMATCH':
+    case 'FILE_EXTENSION_MISMATCH':
+    case 'FILE_CONTENT_MISMATCH':
     case 'INVALID_FILE_SIGNATURE':
+    case 'INVALID_FILE_CONTENT':
       return 'This file is not a valid PDF, JPEG, or PNG.';
     case 'ATTACHMENT_LIMIT_EXCEEDED':
       return 'The maximum of five evidence files has been reached.';

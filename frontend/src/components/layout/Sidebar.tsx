@@ -11,6 +11,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Tags,
   UserCircle,
   Users,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
       { label: 'Admin Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { label: 'User Management', href: '/users', icon: Users },
       { label: 'Departments', href: '/departments', icon: Building2 },
+      { label: 'Grievance Categories', href: '/categories', icon: Tags },
       { label: 'Reports', href: '/reports', icon: BarChart3 },
     ];
   }

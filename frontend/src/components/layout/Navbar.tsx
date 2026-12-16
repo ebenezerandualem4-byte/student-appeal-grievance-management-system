@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import { DbuLogo } from '@/components/ui/DbuLogo';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAuth } from '@/hooks/useAuth';
 
 export interface NavbarProps {
@@ -87,6 +88,8 @@ export function Navbar({
             </span>
           </Link>
         </div>
+
+        {isAuthenticated && <NotificationBell />}
 
         {!isAuthenticated && (
           <nav aria-label="Authentication navigation" className="flex shrink-0 items-center gap-1.5 sm:gap-2">

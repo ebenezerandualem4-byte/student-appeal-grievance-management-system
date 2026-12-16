@@ -9,6 +9,8 @@ Student Appeal & Grievance Management System – A Debre Berhan University (Coll
 - **`docs/architecture.md`**: Approved architecture decisions, auth/CORS conventions, and folder structure
 - **`docs/openapi/openapi.yaml`**: OpenAPI 3.1 API specification
 
+From the repository root, `npm run dev` starts the backend, while `npm run dev:frontend` starts the frontend. Install each app's dependencies and configure its environment as described below before starting it.
+
 ---
 
 ## Backend Setup (`backend/`)
@@ -103,9 +105,9 @@ npm run prisma:seed
 ```
 - Seeds the **7 internal roles** (`STUDENT`, `INITIAL_APPEAL_COMMITTEE`, `DEPARTMENT`, `COLLEGE`, `ACADEMIC_VICE_PRESIDENT`, `PRESIDENT`, `SYSTEM_ADMIN`).
 - Seeds the **10 SRS grievance categories**.
-- Seeding runs inside a transaction using `upsert` operations, so it is **idempotent** and safe to repeat.
-- **Departments** are not currently seeded because the official department list has not been provided.
-- A **development administrator account** is not currently seeded because safe password hashing and password-change functionality are not yet implemented.
+- Seeds 5 development departments: Software Engineering, Computer Science, Information Technology, Information Systems, and Data Science. The registration form lists active departments from this database data.
+- Seeding uses `upsert` operations, so it is **idempotent** and safe to repeat.
+- Seeds development accounts for testing. Their default password is `SeedPass@123`, unless `SEED_DEFAULT_PASSWORD` is set before seeding. Use these accounts only in a development database, and change the default before sharing or deploying the system.
 
 ### 7. Database Constraint Testing
 A standalone PostgreSQL verification script is available at [`backend/prisma/tests/constraint-tests.sql`](backend/prisma/tests/constraint-tests.sql):
