@@ -28,4 +28,19 @@ export const categoryModel = {
       select: categoryWithStatusSelect,
     });
   },
+
+  findManyAll() {
+    return prisma.grievanceCategory.findMany({
+      select: categoryWithStatusSelect,
+      orderBy: { name: 'asc' },
+    });
+  },
+
+  update(id: string, data: { description?: string | null; isActive?: boolean }) {
+    return prisma.grievanceCategory.update({
+      where: { id },
+      data,
+      select: categoryWithStatusSelect,
+    });
+  },
 };

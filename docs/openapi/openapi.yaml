@@ -895,6 +895,69 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /admin/roles:
+    get:
+      summary: List all system roles (SYSTEM_ADMIN, FR-33)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: List of roles
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /admin/users/{id}:
+    get:
+      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: User details
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Update user account details (SYSTEM_ADMIN, FR-32)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                departmentId:
+                  type: string
+                  nullable: true
+                studentIdNumber:
+                  type: string
+                  nullable: true
+      responses:
+        "200":
+          description: User updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Duplicate email or studentIdNumber
+
   /admin/users/{id}/role:
     patch:
       summary: Assign or change user role (SYSTEM_ADMIN, FR-33)
@@ -967,6 +1030,13 @@ paths:
                       $ref: "#/components/schemas/ReferenceItem"
 
   /admin/departments:
+    get:
+      summary: List all departments including inactive (SYSTEM_ADMIN, FR-34)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: List of all departments
     post:
       summary: Create a department (SYSTEM_ADMIN, FR-34)
       tags: [MasterData]
@@ -984,9 +1054,79 @@ paths:
                   example: Software Engineering
                 description:
                   type: string
+                isActive:
+                  type: boolean
+                  default: true
       responses:
         "201":
           description: Department created
+
+  /admin/departments/{id}:
+    patch:
+      summary: Update department details or active status (SYSTEM_ADMIN, FR-34)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                  nullable: true
+                isActive:
+                  type: boolean
+      responses:
+        "200":
+          description: Department updated
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/categories:
+    get:
+      summary: List all grievance categories including inactive (SYSTEM_ADMIN)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: List of all grievance categories
+
+  /admin/categories/{id}:
+    patch:
+      summary: Update grievance category description or active status (SYSTEM_ADMIN)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                  nullable: true
+                isActive:
+                  type: boolean
+      responses:
+        "200":
+          description: Category updated
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /categories:
     get:
