@@ -1,4 +1,4 @@
-﻿import { CaseStatus, DocumentType } from '@prisma/client';
+import { CaseStatus, DocumentType } from '@prisma/client';
 import { fromBuffer } from 'file-type';
 import path from 'path';
 import { prisma } from '../config/prisma';
@@ -11,7 +11,7 @@ import {
   sanitizeFileName,
   validateUploadedFile,
 } from '../utils/fileValidation';
-import { canDownloadDocument } from './authorization.service';
+import { canDownloadDocumentWithHistory } from './authorization.service';
 import { storageService } from './storage.service';
 
 const CLOSED_CASE_STATUSES = new Set<CaseStatus>([
@@ -25,14 +25,12 @@ const EXPECTED_FILE_TYPES = {
   'image/png': { extension: 'png', mime: 'image/png' },
 } as const;
 
-async function validateEvidenceBinary(
-  file: {
-    originalname: string;
-    mimetype: string;
-    size: number;
-    buffer: Buffer;
-  },
-): Promise<void> {
+async function validateEvidenceBinary(file: {
+  originalname: string;
+  mimetype: string;
+  size: number;
+  buffer: Buffer;
+}): Promise<void> {
   if (
     !Buffer.isBuffer(file.buffer) ||
     file.buffer.length === 0 ||
@@ -47,27 +45,16 @@ async function validateEvidenceBinary(
     );
   }
 
-  const expected =
-    EXPECTED_FILE_TYPES[
-      file.mimetype as keyof typeof EXPECTED_FILE_TYPES
-    ];
+  const expected = EXPECTED_FILE_TYPES[file.mimetype as keyof typeof EXPECTED_FILE_TYPES];
 
   if (!expected) {
-    throw new ApiError(
-      400,
-      'UNSUPPORTED_FILE_TYPE',
-      'Only PDF, JPEG, and PNG files are allowed.',
-    );
+    throw new ApiError(400, 'UNSUPPORTED_FILE_TYPE', 'Only PDF, JPEG, and PNG files are allowed.');
   }
 
-  const extension = path
-    .extname(file.originalname.replace(/\\/g, '/'))
-    .toLowerCase();
+  const extension = path.extname(file.originalname.replace(/\\/g, '/')).toLowerCase();
 
   const allowedExtensions =
-    expected.extension === 'jpg'
-      ? ['.jpg', '.jpeg']
-      : [`.${expected.extension}`];
+    expected.extension === 'jpg' ? ['.jpg', '.jpeg'] : [`.${expected.extension}`];
 
   if (!allowedExtensions.includes(extension)) {
     throw new ApiError(
@@ -89,11 +76,7 @@ async function validateEvidenceBinary(
     );
   }
 
-  if (
-    !detected ||
-    detected.mime !== expected.mime ||
-    detected.ext !== expected.extension
-  ) {
+  if (!detected || detected.mime !== expected.mime || detected.ext !== expected.extension) {
     throw new ApiError(
       400,
       'FILE_CONTENT_MISMATCH',
@@ -145,46 +128,28 @@ export const documentService = {
     }
 
     if (caseRecord.studentId !== params.studentId) {
-      throw new ApiError(
-        403,
-        'FORBIDDEN',
-        'You do not have permission to access this case',
-      );
+      throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to access this case');
     }
 
     if (CLOSED_CASE_STATUSES.has(caseRecord.currentStatus)) {
-      throw new ApiError(
-        400,
-        'CASE_CLOSED',
-        'Cannot upload evidence to a closed case',
-      );
+      throw new ApiError(400, 'CASE_CLOSED', 'Cannot upload evidence to a closed case');
     }
 
     const validatedFile = validateUploadedFile(params.file);
 
     if (!params.file) {
-      throw new ApiError(
-        400,
-        'FILE_REQUIRED',
-        'A supporting evidence file is required',
-      );
+      throw new ApiError(400, 'FILE_REQUIRED', 'A supporting evidence file is required');
     }
 
     await validateEvidenceBinary(params.file);
 
-    const sanitizedFileName = sanitizeFileName(
-      params.file.originalname.replace(/\\/g, '/'),
-    );
+    const sanitizedFileName = sanitizeFileName(params.file.originalname.replace(/\\/g, '/'));
 
     if (!sanitizedFileName) {
-      throw new ApiError(
-        400,
-        'INVALID_FILE_NAME',
-        'The uploaded file must have a valid filename.',
-      );
+      throw new ApiError(400, 'INVALID_FILE_NAME', 'The uploaded file must have a valid filename.');
     }
 
-    const existingCount = await documentModel.countByCaseId(params.caseId);
+    const existingCount = await documentModel.countByCaseId(params.caseId, DocumentType.EVIDENCE);
 
     if (existingCount >= MAX_CASE_ATTACHMENTS) {
       throw new ApiError(
@@ -194,10 +159,7 @@ export const documentService = {
       );
     }
 
-    const storagePath = storageService.buildStoragePath(
-      params.caseId,
-      sanitizedFileName,
-    );
+    const storagePath = storageService.buildStoragePath(params.caseId, sanitizedFileName);
 
     await storageService.uploadFile({
       storagePath,
@@ -210,6 +172,7 @@ export const documentService = {
         const locked = await documentModel.lockCaseAndCountDocuments(
           tx,
           params.caseId,
+          DocumentType.EVIDENCE,
         );
 
         if (!locked) {
@@ -217,11 +180,7 @@ export const documentService = {
         }
 
         if (CLOSED_CASE_STATUSES.has(locked.currentStatus)) {
-          throw new ApiError(
-            400,
-            'CASE_CLOSED',
-            'Cannot upload evidence to a closed case',
-          );
+          throw new ApiError(400, 'CASE_CLOSED', 'Cannot upload evidence to a closed case');
         }
 
         if (locked.documentCount >= MAX_CASE_ATTACHMENTS) {
@@ -248,9 +207,7 @@ export const documentService = {
       } catch (cleanupError) {
         console.error(
           'Failed to clean up orphaned storage object:',
-          cleanupError instanceof Error
-            ? cleanupError.message
-            : 'Unknown error',
+          cleanupError instanceof Error ? cleanupError.message : 'Unknown error',
         );
       }
 
@@ -268,12 +225,8 @@ export const documentService = {
       throw new ApiError(404, 'DOCUMENT_NOT_FOUND', 'Document not found');
     }
 
-    if (!canDownloadDocument(params.user, doc)) {
-      throw new ApiError(
-        403,
-        'FORBIDDEN',
-        'You do not have permission to access this document',
-      );
+    if (!(await canDownloadDocumentWithHistory(params.user, doc))) {
+      throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to access this document');
     }
 
     return storageService.createSignedDownloadUrl(doc.storagePath);

@@ -2,7 +2,7 @@ import { DecisionOutcome } from '@prisma/client';
 import { z } from 'zod';
 
 export const caseIdParamsSchema = z.object({
-  id: z.string().cuid('Invalid case id'),
+  id: z.string().trim().min(1, 'Invalid case id'),
 });
 
 export const createDecisionSchema = z

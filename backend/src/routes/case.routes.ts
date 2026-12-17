@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { RoleName } from '@prisma/client';
+import { authorityReportController } from '../controllers/authority-report.controller';
 import { caseController, getCaseDetailHandler, listCasesHandler } from '../controllers/case.controller';
 import { documentController } from '../controllers/document.controller';
 import { authenticate } from '../middlewares/authenticate';
@@ -30,6 +31,20 @@ caseRouter.post(
   authorizeCaseAccess('id'),
   uploadSingleEvidence,
   documentController.uploadEvidence,
+);
+
+caseRouter.post(
+  '/:id/authority-reports',
+  authenticate,
+  authorize(
+    RoleName.DEPARTMENT,
+    RoleName.COLLEGE,
+    RoleName.ACADEMIC_VICE_PRESIDENT,
+    RoleName.PRESIDENT,
+  ),
+  authorizeCaseAccess('id'),
+  uploadSingleEvidence,
+  authorityReportController.uploadAuthorityReport,
 );
 
 export default caseRouter;
