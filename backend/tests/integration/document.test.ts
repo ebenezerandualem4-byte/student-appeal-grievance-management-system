@@ -558,6 +558,12 @@ describe('Staff & Role-Scoped Document Download Authorization (Issue 08 - Phase 
         storagePath: 'cases/case-college/uuid-college-evidence.pdf',
       },
       {
+        label: 'COLLEGE downloading EVIDENCE after escalation to AVP (read-only)',
+        token: 'college-token',
+        docId: 'doc-avp-evidence',
+        storagePath: 'cases/case-avp/uuid-avp-evidence.pdf',
+      },
+      {
         label: 'ACADEMIC_VICE_PRESIDENT downloading EVIDENCE at ACADEMIC_VICE_PRESIDENT stage',
         token: 'avp-token',
         docId: 'doc-avp-evidence',
@@ -617,9 +623,9 @@ describe('Staff & Role-Scoped Document Download Authorization (Issue 08 - Phase 
         docId: 'doc-dept-other-evidence',
       },
       {
-        label: 'COLLEGE accessing a case outside COLLEGE stage',
+        label: 'COLLEGE accessing a DEPARTMENT-stage case before escalation',
         token: 'college-token',
-        docId: 'doc-avp-evidence',
+        docId: 'doc-dept-evidence',
       },
       {
         label: 'ACADEMIC_VICE_PRESIDENT accessing a case outside AVP stage',

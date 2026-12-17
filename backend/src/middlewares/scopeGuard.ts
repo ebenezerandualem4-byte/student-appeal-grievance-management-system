@@ -1,9 +1,10 @@
-﻿import { NextFunction, Request, RequestHandler, Response } from 'express';
+import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { prisma } from '../config/prisma';
 import {
   canAccessCase,
   canAccessNotification,
-  canDownloadDocument,
+  canDownloadDocumentWithHistory,
+  canReadCaseAsPreviousAuthority,
 } from '../services/authorization.service';
 import { ApiError } from '../utils/apiError';
 
@@ -43,7 +44,12 @@ export function authorizeCaseAccess(paramKey = 'id'): RequestHandler {
       }
 
       if (!canAccessCase(req.user, caseRecord)) {
-        throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to access this case');
+        const isReadOnlyMethod = req.method === 'GET' || req.method === 'HEAD';
+        const hasReadOnlyAccess =
+          isReadOnlyMethod && (await canReadCaseAsPreviousAuthority(req.user, caseRecord));
+        if (!hasReadOnlyAccess) {
+          throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to access this case');
+        }
       }
 
       next();
@@ -90,12 +96,8 @@ export function authorizeDocumentAccess(paramKey = 'docId'): RequestHandler {
         throw new ApiError(404, 'DOCUMENT_NOT_FOUND', 'Document not found');
       }
 
-      if (!canDownloadDocument(req.user, document)) {
-        throw new ApiError(
-          403,
-          'FORBIDDEN',
-          'You do not have permission to access this document',
-        );
+      if (!(await canDownloadDocumentWithHistory(req.user, document))) {
+        throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to access this document');
       }
 
       next();

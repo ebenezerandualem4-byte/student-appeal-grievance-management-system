@@ -13,7 +13,12 @@ const router = Router();
 router.post(
   '/cases/:id/decisions',
   authenticate,
-  authorize(RoleName.DEPARTMENT),
+  authorize(
+    RoleName.DEPARTMENT,
+    RoleName.COLLEGE,
+    RoleName.ACADEMIC_VICE_PRESIDENT,
+    RoleName.PRESIDENT,
+  ),
   authorizePermission(Permissions.DECISION_RECORD),
   authorizeCaseAccess('id'),
   validateBody(createDecisionSchema),
@@ -23,17 +28,26 @@ router.post(
 router.post(
   '/cases/:id/escalate',
   authenticate,
-  authorize(RoleName.DEPARTMENT),
+  authorize(
+    RoleName.DEPARTMENT,
+    RoleName.COLLEGE,
+    RoleName.ACADEMIC_VICE_PRESIDENT,
+  ),
   authorizePermission(Permissions.CASE_ESCALATE),
   authorizeCaseAccess('id'),
   validateBody(escalateCaseSchema),
-  decisionController.escalateToCollege,
+  decisionController.escalateCase,
 );
 
 router.post(
   '/cases/:id/close',
   authenticate,
-  authorize(RoleName.DEPARTMENT),
+  authorize(
+    RoleName.DEPARTMENT,
+    RoleName.COLLEGE,
+    RoleName.ACADEMIC_VICE_PRESIDENT,
+    RoleName.PRESIDENT,
+  ),
   authorizePermission(Permissions.CASE_CLOSE),
   authorizeCaseAccess('id'),
   decisionController.closeCase,
