@@ -715,69 +715,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
     patch:
       summary: Update authenticated student profile (STUDENT, FR-04)
       description: >
@@ -822,69 +759,6 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
-
   /admin/users:
     get:
       summary: List all users (SYSTEM_ADMIN, FR-32)
@@ -906,69 +780,6 @@ paths:
           description: Paginated list of users
         "403":
           $ref: "#/components/responses/Forbidden"
-
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
     post:
       summary: Create staff/authority user account (SYSTEM_ADMIN, FR-32, FR-33)
       tags: [Users]
@@ -1258,69 +1069,6 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
-
   /cases:
     post:
       summary: Submit a new appeal or grievance (STUDENT, FR-07, FR-09)
@@ -1395,69 +1143,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
         "409":
           $ref: "#/components/responses/Conflict"
     get:
@@ -1506,69 +1191,6 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
-
   /cases/{id}:
     get:
       summary: Get full case details, documents, reports, and decisions (FR-28, NFR-04)
@@ -1597,69 +1219,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -1726,69 +1285,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -1840,69 +1336,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -2016,69 +1449,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-
-  /admin/roles:
-    get:
-      summary: List all system roles (SYSTEM_ADMIN, FR-33)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      responses:
-        "200":
-          description: List of roles
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /admin/users/{id}:
-    get:
-      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        "200":
-          description: User details
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    patch:
-      summary: Update user account details (SYSTEM_ADMIN, FR-32)
-      tags: [Users]
-      security: [{ cookieAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                fullName:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                departmentId:
-                  type: string
-                  nullable: true
-                studentIdNumber:
-                  type: string
-                  nullable: true
-      responses:
-        "200":
-          description: User updated
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          description: Duplicate email or studentIdNumber
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
