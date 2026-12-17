@@ -28,4 +28,36 @@ export const departmentModel = {
       select: departmentWithStatusSelect,
     });
   },
+
+  findManyAll() {
+    return prisma.department.findMany({
+      select: departmentWithStatusSelect,
+      orderBy: { name: 'asc' },
+    });
+  },
+
+  findByName(name: string) {
+    return prisma.department.findUnique({
+      where: { name },
+      select: departmentWithStatusSelect,
+    });
+  },
+
+  create(data: { name: string; description?: string | null; isActive?: boolean }) {
+    return prisma.department.create({
+      data,
+      select: departmentWithStatusSelect,
+    });
+  },
+
+  update(
+    id: string,
+    data: { name?: string; description?: string | null; isActive?: boolean },
+  ) {
+    return prisma.department.update({
+      where: { id },
+      data,
+      select: departmentWithStatusSelect,
+    });
+  },
 };

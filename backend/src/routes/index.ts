@@ -1,6 +1,7 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import { env } from '../config/env';
 import authRouter from './auth.routes';
+import adminRouter from './admin.routes';
 import caseRouter from './case.routes';
 import documentRouter from './document.routes';
 import referenceRouter from './reference.routes';
@@ -23,6 +24,7 @@ router.get('/health', (_req, res) => {
 
 // Authentication, user, case, document, and reference routes
 router.use('/auth', authRouter);
+router.use('/admin', adminRouter);
 router.use('/users', userRouter);
 router.use('/cases', caseRouter);
 router.use('/documents', documentRouter);
