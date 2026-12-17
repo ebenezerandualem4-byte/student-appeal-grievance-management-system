@@ -50,6 +50,11 @@ export default function DashboardPage() {
       router.replace('/iac');
     } else if (!isLoading && user?.role === 'DEPARTMENT') {
       router.replace('/department');
+    } else if (
+      !isLoading &&
+      ['COLLEGE', 'ACADEMIC_VICE_PRESIDENT', 'PRESIDENT'].includes(user?.role ?? '')
+    ) {
+      router.replace('/authority');
     }
   }, [isLoading, user, router]);
 

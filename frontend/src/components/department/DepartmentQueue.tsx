@@ -27,9 +27,18 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function isActiveDepartmentCase(item: CaseListItem) {
+  return (
+    item.currentLevel === 'DEPARTMENT' &&
+    ['FORWARDED_TO_DEPARTMENT', 'DEPARTMENT_REVIEW'].includes(
+      item.currentStatus,
+    )
+  );
+}
+
 export function DepartmentQueue({ embedded = false }: { embedded?: boolean }) {
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState('ACTIVE');
   const [search, setSearch] = useState('');
   const [result, setResult] = useState<DepartmentQueueResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +49,9 @@ export function DepartmentQueue({ embedded = false }: { embedded?: boolean }) {
     let active = true;
     setIsLoading(true);
     setError(null);
-    void listDepartmentCases(page, PAGE_LIMIT, status || undefined)
+    const apiStatus =
+      status === '' || status === 'ACTIVE' ? undefined : status;
+    void listDepartmentCases(page, PAGE_LIMIT, apiStatus)
       .then((response) => {
         if (active) setResult(response);
       })
@@ -62,14 +73,20 @@ export function DepartmentQueue({ embedded = false }: { embedded?: boolean }) {
 
   const cases = (result?.items ?? []).filter((item: CaseListItem) => {
     const needle = search.trim().toLowerCase();
-    return (
+    const matchesSearch =
       !needle ||
       item.caseNumber.toLowerCase().includes(needle) ||
       item.title.toLowerCase().includes(needle) ||
       item.category.name.toLowerCase().includes(needle) ||
       item.department.name.toLowerCase().includes(needle) ||
-      item.student.fullName.toLowerCase().includes(needle)
-    );
+      item.student.fullName.toLowerCase().includes(needle);
+    const matchesView =
+      status === ''
+        ? true
+        : status === 'ACTIVE'
+          ? isActiveDepartmentCase(item)
+          : item.currentStatus === status;
+    return matchesView && matchesSearch;
   });
 
   if (isLoading && !result) {
@@ -138,10 +155,12 @@ export function DepartmentQueue({ embedded = false }: { embedded?: boolean }) {
             setStatus(event.target.value);
           }}
           options={[
+            { value: 'ACTIVE', label: 'Active department cases' },
+            { value: '', label: 'All department statuses' },
             { value: 'FORWARDED_TO_DEPARTMENT', label: 'Forwarded to Department' },
             { value: 'DEPARTMENT_REVIEW', label: 'Department review' },
+            { value: 'RESOLVED_CLOSED', label: 'Resolved and closed' },
           ]}
-          placeholder="All department statuses"
         />
       </div>
 
@@ -194,14 +213,33 @@ export function DepartmentQueue({ embedded = false }: { embedded?: boolean }) {
                       Submitted {formatDate(item.submissionDate)} · {formatStatus(item.currentStatus)}
                     </p>
                   </div>
-                  <Link
-                    href={`/department/cases/${item.id}`}
-                    aria-label={`Review case ${item.caseNumber}`}
-                    title={`Review case ${item.caseNumber}`}
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
-                  >
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                  </Link>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span
+                      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                        isActiveDepartmentCase(item)
+                          ? 'bg-brand-50 text-brand-700'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {isActiveDepartmentCase(item) ? 'Active' : 'Read-only'}
+                    </span>
+                    <Link
+                      href={`/department/cases/${item.id}`}
+                      aria-label={
+                        isActiveDepartmentCase(item)
+                          ? `Review case ${item.caseNumber}`
+                          : `View read-only case ${item.caseNumber}`
+                      }
+                      title={
+                        isActiveDepartmentCase(item)
+                          ? 'Review case'
+                          : 'View read-only'
+                      }
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
+                    >
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </div>
                 </div>
               </article>
             ))}
