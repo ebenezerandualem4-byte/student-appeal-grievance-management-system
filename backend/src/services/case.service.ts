@@ -292,11 +292,26 @@ const caseDetailSelect: Prisma.CaseSelect = {
     select: {
       id: true,
       caseId: true,
+      authorityId: true,
       authorityLevel: true,
       outcome: true,
       description: true,
       recommendation: true,
       decisionDate: true,
+    },
+  },
+  escalations: {
+    orderBy: { escalationDate: 'asc' },
+    select: {
+      id: true,
+      caseId: true,
+      fromAuthorityId: true,
+      toAuthorityId: true,
+      fromLevel: true,
+      toLevel: true,
+      reason: true,
+      escalationDate: true,
+      fromAuthority: { select: { id: true, fullName: true } },
     },
   },
   histories: {

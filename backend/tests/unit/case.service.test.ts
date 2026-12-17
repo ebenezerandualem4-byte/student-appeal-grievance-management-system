@@ -82,11 +82,25 @@ function detailRecord(overrides: Record<string, unknown> = {}) {
       {
         id: 'decision-1',
         caseId: 'case-1',
+        authorityId: 'department-user',
         authorityLevel: AuthorityLevel.DEPARTMENT,
         outcome: DecisionOutcome.RESOLVED,
         description: 'The case was resolved.',
         recommendation: 'Internal recommendation',
         decisionDate: new Date('2026-12-05T00:00:00.000Z'),
+      },
+    ],
+    escalations: [
+      {
+        id: 'escalation-1',
+        caseId: 'case-1',
+        fromAuthorityId: 'department-user',
+        toAuthorityId: null,
+        fromLevel: AuthorityLevel.DEPARTMENT,
+        toLevel: AuthorityLevel.COLLEGE,
+        reason: 'Unresolved at the Department level.',
+        escalationDate: new Date('2026-12-04T00:00:00.000Z'),
+        fromAuthority: { id: 'department-user', fullName: 'Department Head' },
       },
     ],
     histories: [
@@ -237,9 +251,45 @@ describe('getCaseDetail', () => {
     const result = await getCaseDetail(actor(RoleName.INITIAL_APPEAL_COMMITTEE), 'case-1');
 
     expect(findUniqueMock).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'case-1' } }),
+      expect.objectContaining({
+        where: { id: 'case-1' },
+        select: expect.objectContaining({
+          decisions: expect.objectContaining({
+            select: expect.objectContaining({ authorityId: true }),
+          }),
+          escalations: expect.objectContaining({
+            select: expect.objectContaining({
+              fromLevel: true,
+              toLevel: true,
+              reason: true,
+              fromAuthority: { select: { id: true, fullName: true } },
+            }),
+          }),
+        }),
+      }),
     );
     expect(result).toEqual(record);
+  });
+
+  it('includes prior decisions and escalation records for reviewing authorities', async () => {
+    findUniqueMock.mockResolvedValue(
+      detailRecord({
+        currentLevel: CaseStage.COLLEGE,
+        currentStatus: CaseStatus.COLLEGE_REVIEW,
+      }),
+    );
+
+    const result = await getCaseDetail(actor(RoleName.COLLEGE), 'case-1');
+
+    expect(result.decisions).toHaveLength(1);
+    expect(result.decisions[0].authorityId).toBe('department-user');
+    expect(result.escalations).toHaveLength(1);
+    expect(result.escalations[0]).toMatchObject({
+      fromLevel: AuthorityLevel.DEPARTMENT,
+      toLevel: AuthorityLevel.COLLEGE,
+      reason: 'Unresolved at the Department level.',
+      fromAuthority: { id: 'department-user', fullName: 'Department Head' },
+    });
   });
 
   it('hides internal reports, report documents, and recommendations from the owner student', async () => {
