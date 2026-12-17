@@ -355,6 +355,15 @@ describe('documentService (Unit)', () => {
       await expect(
         documentService.getSignedDownloadUrl({ docId: 'doc-1', user: studentUser }),
       ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+
+      mockFindByIdWithCase.mockResolvedValue({
+        ...ownedEvidenceDoc,
+        documentType: DocumentType.AUTHORITY_REPORT,
+      });
+
+      await expect(
+        documentService.getSignedDownloadUrl({ docId: 'doc-1', user: studentUser }),
+      ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
     });
 
     it('returns 404 when document does not exist and propagates storage URL failures', async () => {

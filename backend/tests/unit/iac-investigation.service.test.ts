@@ -412,4 +412,24 @@ describe('listInvestigationReports', () => {
 
     await expect(listInvestigationReports(collegeActor, caseId)).resolves.toEqual([]);
   });
+
+  it('lets a previous Department authority read reports after escalation, while blocking IAC', async () => {
+    const escalatedToCollege = {
+      ...forwardedCase,
+      currentLevel: CaseStage.COLLEGE,
+      currentStatus: CaseStatus.ESCALATED_TO_COLLEGE,
+    };
+
+    prismaMock.case.findUnique.mockResolvedValue(escalatedToCollege);
+    prismaMock.investigationReport.findMany.mockResolvedValue([{ id: 'report-1' }]);
+
+    await expect(listInvestigationReports(departmentActor, caseId)).resolves.toEqual([
+      { id: 'report-1' },
+    ]);
+
+    await expect(listInvestigationReports(iacActor, caseId)).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+  });
 });

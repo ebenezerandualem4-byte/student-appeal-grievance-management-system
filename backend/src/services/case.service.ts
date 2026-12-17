@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { CaseStage, CaseStatus, DocumentType, RoleName } from '@prisma/client';
+import { AuthorityLevel, CaseStage, CaseStatus, RoleName } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { caseModel } from '../models/case.model';
@@ -7,7 +7,7 @@ import { ApiError } from '../utils/apiError';
 import { generateNextCaseNumber, getCaseNumberPrefix } from '../utils/caseNumber';
 import type { AuthenticatedUser } from '../types/express';
 import type { CreateCaseInput, ListCasesQuery } from '../validators/case.validator';
-import { canAccessCase } from './authorization.service';
+import { canReadCase, isStudentAllowedDocumentType } from './authorization.service';
 import { notificationService } from './notification.service';
 import { referenceService } from './reference.service';
 
@@ -292,11 +292,26 @@ const caseDetailSelect: Prisma.CaseSelect = {
     select: {
       id: true,
       caseId: true,
+      authorityId: true,
       authorityLevel: true,
       outcome: true,
       description: true,
       recommendation: true,
       decisionDate: true,
+    },
+  },
+  escalations: {
+    orderBy: { escalationDate: 'asc' },
+    select: {
+      id: true,
+      caseId: true,
+      fromAuthorityId: true,
+      toAuthorityId: true,
+      fromLevel: true,
+      toLevel: true,
+      reason: true,
+      escalationDate: true,
+      fromAuthority: { select: { id: true, fullName: true } },
     },
   },
   histories: {
@@ -316,6 +331,20 @@ const PRE_DEPARTMENT_STATUSES: readonly CaseStatus[] = [
   CaseStatus.UNDER_INVESTIGATION,
 ];
 
+function buildAuthorityParticipationWhere(
+  authorityLevel: AuthorityLevel,
+  currentStages: CaseStage[],
+): Prisma.CaseWhereInput {
+  return {
+    OR: [
+      { currentLevel: { in: currentStages } },
+      { decisions: { some: { authorityLevel } } },
+      { escalations: { some: { fromLevel: authorityLevel } } },
+      { escalations: { some: { toLevel: authorityLevel } } },
+    ],
+  };
+}
+
 export function buildCaseScopeWhere(user: AuthenticatedUser): Prisma.CaseWhereInput {
   switch (user.role) {
     case RoleName.STUDENT:
@@ -334,23 +363,26 @@ export function buildCaseScopeWhere(user: AuthenticatedUser): Prisma.CaseWhereIn
         throw new ApiError(403, 'FORBIDDEN', 'Your account is not linked to a department.');
       }
       return {
-        departmentId: user.departmentId,
-        currentLevel: CaseStage.DEPARTMENT,
-        currentStatus: {
-          in: [CaseStatus.FORWARDED_TO_DEPARTMENT, CaseStatus.DEPARTMENT_REVIEW],
-        },
+        AND: [
+          { departmentId: user.departmentId },
+          { NOT: { currentStatus: { in: [...PRE_DEPARTMENT_STATUSES] } } },
+          buildAuthorityParticipationWhere(AuthorityLevel.DEPARTMENT, [CaseStage.DEPARTMENT]),
+        ],
       };
 
     case RoleName.COLLEGE:
-      return { currentLevel: CaseStage.COLLEGE };
+      return buildAuthorityParticipationWhere(AuthorityLevel.COLLEGE, [CaseStage.COLLEGE]);
 
     case RoleName.ACADEMIC_VICE_PRESIDENT:
-      return { currentLevel: CaseStage.ACADEMIC_VICE_PRESIDENT };
+      return buildAuthorityParticipationWhere(AuthorityLevel.ACADEMIC_VICE_PRESIDENT, [
+        CaseStage.ACADEMIC_VICE_PRESIDENT,
+      ]);
 
     case RoleName.PRESIDENT:
-      return {
-        currentLevel: { in: [CaseStage.PRESIDENT, CaseStage.COURT] },
-      };
+      return buildAuthorityParticipationWhere(AuthorityLevel.PRESIDENT, [
+        CaseStage.PRESIDENT,
+        CaseStage.COURT,
+      ]);
 
     case RoleName.SYSTEM_ADMIN:
     default:
@@ -410,7 +442,7 @@ export async function getCaseDetail(user: AuthenticatedUser, caseId: string) {
     throw new ApiError(404, 'CASE_NOT_FOUND', 'Case not found.');
   }
 
-  if (!canAccessCase(user, caseRecord)) {
+  if (!(await canReadCase(user, caseRecord))) {
     throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to view this case.');
   }
 
@@ -420,8 +452,8 @@ export async function getCaseDetail(user: AuthenticatedUser, caseId: string) {
 
   return {
     ...caseRecord,
-    documents: caseRecord.documents.filter(
-      (document) => document.documentType !== DocumentType.INVESTIGATION_REPORT,
+    documents: caseRecord.documents.filter((document) =>
+      isStudentAllowedDocumentType(document.documentType),
     ),
     investigationReports: [],
     decisions: caseRecord.decisions.map((decision) => ({

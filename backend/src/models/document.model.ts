@@ -1,4 +1,4 @@
-import { CaseStatus, DocumentType, Prisma } from '@prisma/client';
+import { CaseStage, CaseStatus, DocumentType, Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 
 const documentPublicSelect = {
@@ -33,18 +33,21 @@ export const documentModel = {
     });
   },
 
-  countByCaseId(caseId: string) {
+  countByCaseId(caseId: string, documentType?: DocumentType) {
     return prisma.document.count({
-      where: { caseId },
+      where: documentType ? { caseId, documentType } : { caseId },
     });
   },
 
   async lockCaseAndCountDocuments(
     tx: Prisma.TransactionClient,
     caseId: string,
-  ): Promise<{ currentStatus: CaseStatus; documentCount: number } | null> {
-    const lockedCases = await tx.$queryRaw<Array<{ id: string; currentStatus: CaseStatus }>>`
-      SELECT "id", "currentStatus"
+    documentType?: DocumentType,
+  ): Promise<{ currentStatus: CaseStatus; currentLevel: CaseStage; documentCount: number } | null> {
+    const lockedCases = await tx.$queryRaw<
+      Array<{ id: string; currentStatus: CaseStatus; currentLevel: CaseStage }>
+    >`
+      SELECT "id", "currentStatus", "currentLevel"
       FROM "Case"
       WHERE "id" = ${caseId}
       FOR UPDATE
@@ -56,11 +59,12 @@ export const documentModel = {
     }
 
     const documentCount = await tx.document.count({
-      where: { caseId },
+      where: documentType ? { caseId, documentType } : { caseId },
     });
 
     return {
       currentStatus: lockedCase.currentStatus,
+      currentLevel: lockedCase.currentLevel,
       documentCount,
     };
   },

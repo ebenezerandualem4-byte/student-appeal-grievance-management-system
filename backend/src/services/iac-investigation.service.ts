@@ -1,7 +1,7 @@
 import { CaseStage, CaseStatus, RoleName } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
-import { canAccessCase } from './authorization.service';
+import { canReadCase } from './authorization.service';
 import { ApiError } from '../utils/apiError';
 import type { CreateInvestigationReportInput } from '../validators/iac-investigation.validator';
 
@@ -254,7 +254,7 @@ export async function listInvestigationReports(actor: AuthActor, caseId: string)
     throw new ApiError(404, 'CASE_NOT_FOUND', 'Case not found.');
   }
 
-  if (!canAccessCase(actor, caseRecord)) {
+  if (!(await canReadCase(actor, caseRecord))) {
     throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to view this case.');
   }
 

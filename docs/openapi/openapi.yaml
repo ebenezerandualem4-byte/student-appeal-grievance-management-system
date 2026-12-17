@@ -91,7 +91,7 @@ components:
 
     DocumentType:
       type: string
-      enum: [EVIDENCE, INVESTIGATION_REPORT]
+      enum: [EVIDENCE, INVESTIGATION_REPORT, AUTHORITY_REPORT]
 
     ReferenceItem:
       type: object
@@ -375,6 +375,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DecisionItem'
+        escalations:
+          type: array
+          items:
+            $ref: '#/components/schemas/EscalationRecordItem'
         histories:
           type: array
           items:
@@ -466,6 +470,35 @@ components:
           type: string
           format: date-time
 
+    EscalationRecordItem:
+      type: object
+      properties:
+        id:
+          type: string
+        caseId:
+          type: string
+        fromAuthorityId:
+          type: string
+        toAuthorityId:
+          type: string
+          nullable: true
+        fromLevel:
+          $ref: "#/components/schemas/AuthorityLevel"
+        toLevel:
+          $ref: "#/components/schemas/AuthorityLevel"
+        reason:
+          type: string
+        escalationDate:
+          type: string
+          format: date-time
+        fromAuthority:
+          type: object
+          properties:
+            id:
+              type: string
+            fullName:
+              type: string
+
     DecisionRequest:
       type: object
       additionalProperties: false
@@ -474,6 +507,9 @@ components:
         outcome:
           type: string
           enum: [RESOLVED, UNRESOLVED_ESCALATE]
+          description: >
+            DEPARTMENT, COLLEGE, and AVP may record RESOLVED or UNRESOLVED_ESCALATE. PRESIDENT may
+            record RESOLVED only as the final university-level decision; other outcomes return 400.
         description:
           type: string
           minLength: 1
@@ -895,6 +931,69 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /admin/roles:
+    get:
+      summary: List all system roles (SYSTEM_ADMIN, FR-33)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: List of roles
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /admin/users/{id}:
+    get:
+      summary: Get user detail by ID (SYSTEM_ADMIN, FR-32)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: User details
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Update user account details (SYSTEM_ADMIN, FR-32)
+      tags: [Users]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                departmentId:
+                  type: string
+                  nullable: true
+                studentIdNumber:
+                  type: string
+                  nullable: true
+      responses:
+        "200":
+          description: User updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Duplicate email or studentIdNumber
+
   /admin/users/{id}/role:
     patch:
       summary: Assign or change user role (SYSTEM_ADMIN, FR-33)
@@ -967,6 +1066,13 @@ paths:
                       $ref: "#/components/schemas/ReferenceItem"
 
   /admin/departments:
+    get:
+      summary: List all departments including inactive (SYSTEM_ADMIN, FR-34)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: List of all departments
     post:
       summary: Create a department (SYSTEM_ADMIN, FR-34)
       tags: [MasterData]
@@ -984,9 +1090,79 @@ paths:
                   example: Software Engineering
                 description:
                   type: string
+                isActive:
+                  type: boolean
+                  default: true
       responses:
         "201":
           description: Department created
+
+  /admin/departments/{id}:
+    patch:
+      summary: Update department details or active status (SYSTEM_ADMIN, FR-34)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                  nullable: true
+                isActive:
+                  type: boolean
+      responses:
+        "200":
+          description: Department updated
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/categories:
+    get:
+      summary: List all grievance categories including inactive (SYSTEM_ADMIN)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: List of all grievance categories
+
+  /admin/categories/{id}:
+    patch:
+      summary: Update grievance category description or active status (SYSTEM_ADMIN)
+      tags: [MasterData]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                  nullable: true
+                isActive:
+                  type: boolean
+      responses:
+        "200":
+          description: Category updated
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /categories:
     get:
@@ -1244,6 +1420,58 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /cases/{id}/authority-reports:
+    post:
+      summary: Upload authority report/finding for a case (Department, College, AVP, President)
+      description: >
+        Uploads a single authority report or finding file (PDF, JPEG, or PNG, max 10 MB) for the case.
+        Only the authority currently assigned to the case may upload. The file is stored in the private
+        Supabase Storage bucket and recorded as DocumentType AUTHORITY_REPORT. Reports remain visible in
+        case detail for upper authorities and are preserved in the case record.
+      tags: [Documents]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Authority report/finding file (PDF, JPEG, or PNG, max 10 MB)
+      responses:
+        "201":
+          description: Authority report uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/DocumentItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   /documents/{docId}/download:
     get:
       summary: Generate short-lived (60s) signed download URL (SDD 5.7, NFR-04)
@@ -1447,14 +1675,19 @@ paths:
 
   /cases/{id}/decisions:
     post:
-      summary: Record the Department decision and explanation (FR-15, FR-16, BR-08)
+      summary: Record a formal authority decision and explanation (DEPARTMENT, COLLEGE, AVP, PRESIDENT; FR-15, FR-16, FR-19, FR-22, FR-25, BR-08)
       description: >
-        Records the first formal decision for a case forwarded to the authenticated user's department.
-        Only a DEPARTMENT user linked to the case department may act, and only while the case is at
-        CaseStage.DEPARTMENT in FORWARDED_TO_DEPARTMENT or DEPARTMENT_REVIEW. Only one Department
-        decision is allowed. The authority level, authority id, and decision date are derived
-        server-side; REFER_TO_COURT is not accepted from this endpoint. Writes CaseHistory and
-        notifies the student.
+        Records one formal decision at the authenticated authority's stage. The authority level is
+        derived from the caller's role (DEPARTMENT, COLLEGE, ACADEMIC_VICE_PRESIDENT, PRESIDENT),
+        and the case must currently be at the matching stage: DEPARTMENT in FORWARDED_TO_DEPARTMENT
+        or DEPARTMENT_REVIEW; COLLEGE in ESCALATED_TO_COLLEGE or COLLEGE_REVIEW; ACADEMIC VICE
+        PRESIDENT in ESCALATED_TO_AVP or AVP_REVIEW; PRESIDENT in ESCALATED_TO_PRESIDENT or
+        PRESIDENT_REVIEW. Only one decision per authority level is allowed. DEPARTMENT, COLLEGE,
+        and AVP may record RESOLVED or UNRESOLVED_ESCALATE; PRESIDENT may record only the final
+        RESOLVED decision (Court referrals use the separate court referral endpoints). Actor id,
+        authority level, and decision date are derived server-side; client-supplied authority
+        fields are rejected. Prior decisions are preserved, CaseHistory is appended, and the
+        student is notified. Skipping stages, moving backward, and unauthorized roles are rejected.
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -1471,7 +1704,7 @@ paths:
               $ref: "#/components/schemas/DecisionRequest"
       responses:
         "201":
-          description: Department decision recorded
+          description: Decision recorded at the caller's authority stage
           content:
             application/json:
               schema:
@@ -1483,7 +1716,7 @@ paths:
                     example: true
                   message:
                     type: string
-                    example: Department decision recorded successfully
+                    example: College decision recorded successfully
                   data:
                     $ref: "#/components/schemas/DecisionItem"
         "400":
@@ -1499,12 +1732,17 @@ paths:
 
   /cases/{id}/escalate:
     post:
-      summary: Escalate an unresolved case from Department to College (FR-17, BR-07)
+      summary: Escalate an unresolved case to the next internal authority (DEPARTMENT -> COLLEGE -> AVP -> PRESIDENT; FR-17, FR-20, FR-23, BR-07)
       description: >
-        Requires a prior Department decision with outcome UNRESOLVED_ESCALATE and a non-empty
-        escalation reason. The target is always the College; a client cannot choose AVP, President,
-        Court, or a specific user. Moves the case to ESCALATED_TO_COLLEGE / COLLEGE, records a
-        CaseEscalation, writes CaseHistory, and notifies the student.
+        Moves an unresolved case exactly one step up the hierarchy: DEPARTMENT to COLLEGE, COLLEGE
+        to ACADEMIC VICE PRESIDENT, or ACADEMIC VICE PRESIDENT to PRESIDENT. The caller must hold
+        the authority for the case's current stage and must have already recorded an
+        UNRESOLVED_ESCALATE decision at that level. The target is derived server-side from the
+        caller's role; clients cannot choose AVP, President, Court, or a specific user. The
+        PRESIDENT has no further internal escalation and is rejected. Moves the case to
+        ESCALATED_TO_COLLEGE / COLLEGE, ESCALATED_TO_AVP / ACADEMIC_VICE_PRESIDENT, or
+        ESCALATED_TO_PRESIDENT / PRESIDENT respectively, appends a CaseEscalation (toAuthorityId
+        remains null), writes CaseHistory, and notifies the student while preserving prior records.
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -1521,7 +1759,7 @@ paths:
               $ref: "#/components/schemas/EscalationRequest"
       responses:
         "200":
-          description: Case escalated to College
+          description: Case escalated to the next internal authority
           content:
             application/json:
               schema:
@@ -1533,7 +1771,7 @@ paths:
                     example: true
                   message:
                     type: string
-                    example: Case escalated to College successfully
+                    example: Case escalated to Academic Vice President successfully
                   data:
                     $ref: "#/components/schemas/EscalationResult"
         "400":
@@ -1549,11 +1787,14 @@ paths:
 
   /cases/{id}/close:
     post:
-      summary: Close a resolved case from Department (FR-31, BR-10)
+      summary: Close a case resolved by the current authority (FR-31, BR-10)
       description: >
-        Explicitly closes a case after a Department decision with outcome RESOLVED. Sets
-        currentLevel to CLOSED, currentStatus to RESOLVED_CLOSED, and populates closedAt. Writes
-        CaseHistory and notifies the student. INITIAL_APPEAL_COMMITTEE cannot close cases.
+        Explicitly closes a case after the current authority (DEPARTMENT, COLLEGE, ACADEMIC VICE
+        PRESIDENT, or PRESIDENT) has recorded a decision with outcome RESOLVED at its own stage.
+        The case must be at that authority's stage in its review status. Sets currentLevel to
+        CLOSED, currentStatus to RESOLVED_CLOSED, and populates closedAt. Appends CaseHistory and
+        notifies the student. Prior decisions and escalation records are preserved.
+        INITIAL_APPEAL_COMMITTEE and other unauthorized roles cannot close cases.
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -1564,7 +1805,7 @@ paths:
           schema: { type: string }
       responses:
         "200":
-          description: Case closed
+          description: Case closed after a resolved decision by the current authority
           content:
             application/json:
               schema:

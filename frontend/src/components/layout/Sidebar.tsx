@@ -44,7 +44,8 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
 
   if (role === 'INITIAL_APPEAL_COMMITTEE') {
     return [
-      { label: 'IAC Queue', href: '/iac', icon: FolderKanban },
+      { label: 'Dashboard', href: '/iac', icon: LayoutDashboard },
+      { label: 'Case Queue', href: '/iac/cases', icon: FolderKanban },
     ];
   }
 
@@ -153,6 +154,8 @@ function SidebarContent({
             (itemPath !== '/dashboard' &&
               itemPath !== '/department' &&
               !item.href.includes('#') &&
+            (!item.href.includes('#') &&
+              !['/dashboard', '/iac', '/department'].includes(itemPath) &&
               pathname.startsWith(itemPath));
 
           return (

@@ -2,12 +2,7 @@ import { describe, it, expect, beforeAll, vi } from 'vitest';
 import express, { Express } from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
-import {
-  AccountStatus,
-  CaseStatus,
-  DocumentType,
-  RoleName,
-} from '@prisma/client';
+import { AccountStatus, CaseStatus, DocumentType, RoleName } from '@prisma/client';
 
 interface TestUser {
   id: string;
@@ -170,6 +165,12 @@ const documents = {
     uploadedById: 'iac-1',
     case: cases['case-a-dept'],
   },
+  'doc-a-authority-report': {
+    id: 'doc-a-authority-report',
+    documentType: DocumentType.AUTHORITY_REPORT,
+    uploadedById: 'dept-se-user',
+    case: cases['case-college'],
+  },
   'doc-b-evidence': {
     id: 'doc-b-evidence',
     documentType: DocumentType.EVIDENCE,
@@ -187,7 +188,7 @@ vi.mock('../../src/config/prisma', () => ({
   prisma: {
     user: {
       findUnique: vi.fn(async ({ where }: { where: { id?: string } }) => {
-        return where.id ? users[where.id] ?? null : null;
+        return where.id ? (users[where.id] ?? null) : null;
       }),
     },
     case: {
@@ -197,7 +198,9 @@ vi.mock('../../src/config/prisma', () => ({
     },
     document: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
-        return (documents as Record<string, (typeof documents)['doc-a-evidence']>)[where.id] ?? null;
+        return (
+          (documents as Record<string, (typeof documents)['doc-a-evidence']>)[where.id] ?? null
+        );
       }),
     },
     notification: {
@@ -228,9 +231,8 @@ beforeAll(async () => {
   signAccessToken = jwtUtils.signAccessToken;
 
   const { authenticate } = await import('../../src/middlewares/authenticate');
-  const { authorize, authorizePermission, authorizeSelfOrAdmin } = await import(
-    '../../src/middlewares/authorize'
-  );
+  const { authorize, authorizePermission, authorizeSelfOrAdmin } =
+    await import('../../src/middlewares/authorize');
   const { authorizeCaseAccess, authorizeDocumentAccess, authorizeNotificationAccess } =
     await import('../../src/middlewares/scopeGuard');
   const { Permissions } = await import('../../src/config/permissions');
@@ -271,14 +273,9 @@ beforeAll(async () => {
   testApp.get('/users/:id', authenticate, authorizeSelfOrAdmin('id'), (_req, res) => {
     res.status(200).json({ success: true });
   });
-  testApp.post(
-    '/admin/users',
-    authenticate,
-    authorize(RoleName.SYSTEM_ADMIN),
-    (_req, res) => {
-      res.status(201).json({ success: true });
-    },
-  );
+  testApp.post('/admin/users', authenticate, authorize(RoleName.SYSTEM_ADMIN), (_req, res) => {
+    res.status(201).json({ success: true });
+  });
   testApp.patch(
     '/notifications/:id/read',
     authenticate,
@@ -324,6 +321,11 @@ describe('RBAC & Scope Authorization (Issue 05)', () => {
       .set('Cookie', [cookieFor('student-a')]);
     expect(internalReport.status).toBe(403);
 
+    const authorityReport = await request(testApp)
+      .get('/documents/doc-a-authority-report/download')
+      .set('Cookie', [cookieFor('student-a')]);
+    expect(authorityReport.status).toBe(403);
+
     const ownProfile = await request(testApp)
       .get('/users/student-a')
       .set('Cookie', [cookieFor('student-a')]);
@@ -345,6 +347,11 @@ describe('RBAC & Scope Authorization (Issue 05)', () => {
       .get('/cases/case-college')
       .set('Cookie', [cookieFor('iac-1')]);
     expect(collegeCase.status).toBe(403);
+
+    const collegeDoc = await request(testApp)
+      .get('/documents/doc-a-authority-report/download')
+      .set('Cookie', [cookieFor('iac-1')]);
+    expect(collegeDoc.status).toBe(403);
   });
 
   it('restricts Department users to their own department and forwarded cases', async () => {
@@ -364,21 +371,45 @@ describe('RBAC & Scope Authorization (Issue 05)', () => {
       .get('/cases/case-a-submitted')
       .set('Cookie', [cookieFor('dept-se-user')]);
     expect(unforwarded.status).toBe(403);
+
+    // Previous Department authority can read/download documents after escalation
+    const escalatedDoc = await request(testApp)
+      .get('/documents/doc-a-authority-report/download')
+      .set('Cookie', [cookieFor('dept-se-user')]);
+    expect(escalatedDoc.status).toBe(200);
   });
 
-  it('restricts College, Academic VP, and President strictly to their authorized stage', async () => {
+  it('restricts College, Academic VP, and President to cases that reached their stage (read-only after escalation)', async () => {
+    // College can see own stage and later stages, but not cases that never reached College.
     expect(
-      (await request(testApp).get('/cases/case-college').set('Cookie', [cookieFor('college-user')]))
-        .status,
+      (
+        await request(testApp)
+          .get('/cases/case-college')
+          .set('Cookie', [cookieFor('college-user')])
+      ).status,
     ).toBe(200);
     expect(
-      (await request(testApp).get('/cases/case-avp').set('Cookie', [cookieFor('college-user')]))
-        .status,
+      (
+        await request(testApp)
+          .get('/cases/case-avp')
+          .set('Cookie', [cookieFor('college-user')])
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(testApp)
+          .get('/cases/case-a-dept')
+          .set('Cookie', [cookieFor('college-user')])
+      ).status,
     ).toBe(403);
 
+    // AVP can see own/later stages, but not cases that never reached AVP.
     expect(
-      (await request(testApp).get('/cases/case-avp').set('Cookie', [cookieFor('avp-user')]))
-        .status,
+      (
+        await request(testApp)
+          .get('/cases/case-avp')
+          .set('Cookie', [cookieFor('avp-user')])
+      ).status,
     ).toBe(200);
     expect(
       (
@@ -386,8 +417,16 @@ describe('RBAC & Scope Authorization (Issue 05)', () => {
           .get('/cases/case-president')
           .set('Cookie', [cookieFor('avp-user')])
       ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(testApp)
+          .get('/cases/case-college')
+          .set('Cookie', [cookieFor('avp-user')])
+      ).status,
     ).toBe(403);
 
+    // President can see President/Court cases, but not earlier stages.
     expect(
       (
         await request(testApp)
