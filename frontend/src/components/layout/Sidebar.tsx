@@ -167,6 +167,8 @@ function SidebarContent({
               itemPath !== '/authority' &&
               itemPath !== '/iac' &&
               !item.href.includes('#') &&
+            (!item.href.includes('#') &&
+              !['/dashboard', '/iac', '/department'].includes(itemPath) &&
               pathname.startsWith(itemPath));
 
           return (
