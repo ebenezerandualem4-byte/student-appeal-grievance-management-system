@@ -48,6 +48,8 @@ export default function DashboardPage() {
       router.replace('/login');
     } else if (!isLoading && user?.role === 'INITIAL_APPEAL_COMMITTEE') {
       router.replace('/iac');
+    } else if (!isLoading && user?.role === 'DEPARTMENT') {
+      router.replace('/department');
     }
   }, [isLoading, user, router]);
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Search } from 'lucide-react';
+import { Eye, RefreshCw, Search } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Alert, Button, PageLoadingSkeleton, Select } from '@/components/ui';
 import { listIacCases } from '@/lib/iac';
@@ -94,11 +94,17 @@ export function IacQueue() {
       actions={
         <Button
           variant="outline"
+          size="sm"
+          disabled={isLoading}
+          aria-label="Refresh committee queue"
+          title="Refresh committee queue"
+          className="h-10 w-10 px-0"
           onClick={() => setLoadAttempt((attempt) => attempt + 1)}
-          isLoading={isLoading}
-          loadingText="Refreshing"
         >
-          Refresh queue
+          <RefreshCw
+            className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
         </Button>
       }
     >
@@ -227,9 +233,11 @@ export function IacQueue() {
                     </span>
                     <Link
                       href={`/iac/cases/${encodeURIComponent(item.id)}`}
-                      className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-action px-3.5 text-sm font-semibold text-on-brand hover:bg-brand-action-hover"
+                      aria-label={`Review case ${item.caseNumber}`}
+                      title={`Review case ${item.caseNumber}`}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
                     >
-                      Review case <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      <Eye className="h-4 w-4" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>

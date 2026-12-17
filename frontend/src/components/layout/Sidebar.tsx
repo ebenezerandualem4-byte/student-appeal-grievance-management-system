@@ -44,7 +44,15 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
 
   if (role === 'INITIAL_APPEAL_COMMITTEE') {
     return [
-      { label: 'IAC Queue', href: '/iac', icon: FolderKanban },
+      { label: 'Dashboard', href: '/iac', icon: LayoutDashboard },
+      { label: 'Case Queue', href: '/iac/cases', icon: FolderKanban },
+    ];
+  }
+
+  if (role === 'DEPARTMENT') {
+    return [
+      { label: 'Dashboard', href: '/department', icon: LayoutDashboard },
+      { label: 'Case Queue', href: '/department/cases', icon: FolderKanban },
     ];
   }
 
@@ -140,9 +148,12 @@ function SidebarContent({
         </p>
         {items.map((item) => {
           const Icon = item.icon;
+          const itemPath = item.href.split('#')[0];
           const isActive =
-            pathname === item.href ||
-            (item.href !== '/dashboard' && pathname.startsWith(item.href));
+            pathname === itemPath ||
+            (!item.href.includes('#') &&
+              !['/dashboard', '/iac', '/department'].includes(itemPath) &&
+              pathname.startsWith(itemPath));
 
           return (
             <Link
