@@ -60,6 +60,7 @@ enum AuthorityLevel {
 enum DocumentType {
   EVIDENCE
   INVESTIGATION_REPORT
+  AUTHORITY_REPORT
 }
 
 enum DecisionOutcome {
