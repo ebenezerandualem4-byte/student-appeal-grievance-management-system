@@ -451,6 +451,8 @@ components:
           type: string
         caseId:
           type: string
+        authorityId:
+          type: string
         authorityLevel:
           $ref: "#/components/schemas/AuthorityLevel"
         outcome:
@@ -463,6 +465,88 @@ components:
         decisionDate:
           type: string
           format: date-time
+
+    DecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome, description]
+      properties:
+        outcome:
+          type: string
+          enum: [RESOLVED, UNRESOLVED_ESCALATE]
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        recommendation:
+          type: string
+          maxLength: 5000
+
+    EscalationRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 5000
+
+    EscalationResult:
+      type: object
+      required: [case, escalation]
+      properties:
+        case:
+          type: object
+          required: [id, caseNumber, currentStatus, currentLevel]
+          properties:
+            id:
+              type: string
+            caseNumber:
+              type: string
+              example: DBU-COC-2026-0001
+            currentStatus:
+              $ref: "#/components/schemas/CaseStatus"
+            currentLevel:
+              $ref: "#/components/schemas/CaseStage"
+        escalation:
+          type: object
+          required: [id, fromLevel, toLevel, reason, escalationDate]
+          properties:
+            id:
+              type: string
+            fromLevel:
+              $ref: "#/components/schemas/AuthorityLevel"
+            toLevel:
+              $ref: "#/components/schemas/AuthorityLevel"
+            reason:
+              type: string
+            escalationDate:
+              type: string
+              format: date-time
+
+    CloseResult:
+      type: object
+      required: [case, decisionId]
+      properties:
+        case:
+          type: object
+          required: [id, caseNumber, currentStatus, currentLevel, closedAt]
+          properties:
+            id:
+              type: string
+            caseNumber:
+              type: string
+              example: DBU-COC-2026-0001
+            currentStatus:
+              $ref: "#/components/schemas/CaseStatus"
+            currentLevel:
+              $ref: "#/components/schemas/CaseStage"
+            closedAt:
+              type: string
+              format: date-time
+        decisionId:
+          type: string
 
     CaseHistoryItem:
       type: object
@@ -1363,75 +1447,146 @@ paths:
 
   /cases/{id}/decisions:
     post:
-      summary: Record formal authority decision and explanation (DEPARTMENT, COLLEGE, AVP, PRESIDENT; FR-15..FR-25, BR-08)
+      summary: Record the Department decision and explanation (FR-15, FR-16, BR-08)
       description: >
-        Records a formal decision at an internal AuthorityLevel.
-        DEPARTMENT is the first formal decision-making authority; INITIAL_APPEAL_COMMITTEE does not have formal decision authority.
+        Records the first formal decision for a case forwarded to the authenticated user's department.
+        Only a DEPARTMENT user linked to the case department may act, and only while the case is at
+        CaseStage.DEPARTMENT in FORWARDED_TO_DEPARTMENT or DEPARTMENT_REVIEW. Only one Department
+        decision is allowed. The authority level, authority id, and decision date are derived
+        server-side; REFER_TO_COURT is not accepted from this endpoint. Writes CaseHistory and
+        notifies the student.
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
         - in: path
           name: id
           required: true
+          description: Case id (cuid)
           schema: { type: string }
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [outcome, description]
-              properties:
-                outcome:
-                  $ref: "#/components/schemas/DecisionOutcome"
-                description:
-                  type: string
-                recommendation:
-                  type: string
+              $ref: "#/components/schemas/DecisionRequest"
       responses:
         "201":
-          description: Decision recorded
+          description: Department decision recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Department decision recorded successfully
+                  data:
+                    $ref: "#/components/schemas/DecisionItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /cases/{id}/escalate:
     post:
-      summary: Escalate unresolved case to next internal authority (DEPARTMENT -> COLLEGE -> AVP -> PRESIDENT; FR-17, FR-20, FR-23, BR-07)
+      summary: Escalate an unresolved case from Department to College (FR-17, BR-07)
+      description: >
+        Requires a prior Department decision with outcome UNRESOLVED_ESCALATE and a non-empty
+        escalation reason. The target is always the College; a client cannot choose AVP, President,
+        Court, or a specific user. Moves the case to ESCALATED_TO_COLLEGE / COLLEGE, records a
+        CaseEscalation, writes CaseHistory, and notifies the student.
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
         - in: path
           name: id
           required: true
+          description: Case id (cuid)
           schema: { type: string }
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [reason]
-              properties:
-                reason:
-                  type: string
+              $ref: "#/components/schemas/EscalationRequest"
       responses:
         "200":
-          description: Case escalated to next level
+          description: Case escalated to College
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Case escalated to College successfully
+                  data:
+                    $ref: "#/components/schemas/EscalationResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /cases/{id}/close:
     post:
-      summary: Explicitly close a case (sets stage to CLOSED and populates closedAt; FR-31, BR-10)
+      summary: Close a resolved case from Department (FR-31, BR-10)
       description: >
-        Explicitly closes a case by setting currentLevel to CaseStage.CLOSED and populating closedAt.
-        Allowed for formal decision-making authorities (DEPARTMENT, COLLEGE, AVP, PRESIDENT); INITIAL_APPEAL_COMMITTEE cannot close cases.
+        Explicitly closes a case after a Department decision with outcome RESOLVED. Sets
+        currentLevel to CLOSED, currentStatus to RESOLVED_CLOSED, and populates closedAt. Writes
+        CaseHistory and notifies the student. INITIAL_APPEAL_COMMITTEE cannot close cases.
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
         - in: path
           name: id
           required: true
+          description: Case id (cuid)
           schema: { type: string }
       responses:
         "200":
           description: Case closed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Case closed successfully
+                  data:
+                    $ref: "#/components/schemas/CloseResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /cases/{id}/court-referral:
     post:
