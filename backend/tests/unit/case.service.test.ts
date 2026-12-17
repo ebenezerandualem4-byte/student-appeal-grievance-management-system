@@ -1,4 +1,4 @@
-﻿import {
+import {
   AuthorityLevel,
   CaseStage,
   CaseStatus,
@@ -66,6 +66,15 @@ function detailRecord(overrides: Record<string, unknown> = {}) {
         mimeType: 'application/pdf',
         fileSizeBytes: 800,
         uploadDate: new Date('2026-12-01T02:00:00.000Z'),
+      },
+      {
+        id: 'doc-3',
+        caseId: 'case-1',
+        documentType: DocumentType.AUTHORITY_REPORT,
+        fileName: 'dept-findings.pdf',
+        mimeType: 'application/pdf',
+        fileSizeBytes: 900,
+        uploadDate: new Date('2026-12-01T02:30:00.000Z'),
       },
     ],
     investigationReports: [
@@ -143,13 +152,20 @@ describe('buildCaseScopeWhere', () => {
     });
   });
 
-  it('limits department users to their own department queue', () => {
+  it('limits department users to their own department cases (active and previously handled)', () => {
     expect(buildCaseScopeWhere(actor(RoleName.DEPARTMENT, { departmentId: 'dept-1' }))).toEqual({
-      departmentId: 'dept-1',
-      currentLevel: CaseStage.DEPARTMENT,
-      currentStatus: {
-        in: [CaseStatus.FORWARDED_TO_DEPARTMENT, CaseStatus.DEPARTMENT_REVIEW],
-      },
+      AND: [
+        { departmentId: 'dept-1' },
+        { NOT: { currentStatus: { in: [CaseStatus.SUBMITTED, CaseStatus.UNDER_INVESTIGATION] } } },
+        {
+          OR: [
+            { currentLevel: { in: [CaseStage.DEPARTMENT] } },
+            { decisions: { some: { authorityLevel: AuthorityLevel.DEPARTMENT } } },
+            { escalations: { some: { fromLevel: AuthorityLevel.DEPARTMENT } } },
+            { escalations: { some: { toLevel: AuthorityLevel.DEPARTMENT } } },
+          ],
+        },
+      ],
     });
   });
 
@@ -159,21 +175,36 @@ describe('buildCaseScopeWhere', () => {
     );
   });
 
-  it('limits College users to the College stage', () => {
+  it('limits College users to College-stage or College-participated cases', () => {
     expect(buildCaseScopeWhere(actor(RoleName.COLLEGE))).toEqual({
-      currentLevel: CaseStage.COLLEGE,
+      OR: [
+        { currentLevel: { in: [CaseStage.COLLEGE] } },
+        { decisions: { some: { authorityLevel: AuthorityLevel.COLLEGE } } },
+        { escalations: { some: { fromLevel: AuthorityLevel.COLLEGE } } },
+        { escalations: { some: { toLevel: AuthorityLevel.COLLEGE } } },
+      ],
     });
   });
 
-  it('limits the Academic Vice President to the AVP stage', () => {
+  it('limits the Academic Vice President to AVP-stage or AVP-participated cases', () => {
     expect(buildCaseScopeWhere(actor(RoleName.ACADEMIC_VICE_PRESIDENT))).toEqual({
-      currentLevel: CaseStage.ACADEMIC_VICE_PRESIDENT,
+      OR: [
+        { currentLevel: { in: [CaseStage.ACADEMIC_VICE_PRESIDENT] } },
+        { decisions: { some: { authorityLevel: AuthorityLevel.ACADEMIC_VICE_PRESIDENT } } },
+        { escalations: { some: { fromLevel: AuthorityLevel.ACADEMIC_VICE_PRESIDENT } } },
+        { escalations: { some: { toLevel: AuthorityLevel.ACADEMIC_VICE_PRESIDENT } } },
+      ],
     });
   });
 
-  it('limits the President to the President and Court stages', () => {
+  it('limits the President to President/Court or President-participated cases', () => {
     expect(buildCaseScopeWhere(actor(RoleName.PRESIDENT))).toEqual({
-      currentLevel: { in: [CaseStage.PRESIDENT, CaseStage.COURT] },
+      OR: [
+        { currentLevel: { in: [CaseStage.PRESIDENT, CaseStage.COURT] } },
+        { decisions: { some: { authorityLevel: AuthorityLevel.PRESIDENT } } },
+        { escalations: { some: { fromLevel: AuthorityLevel.PRESIDENT } } },
+        { escalations: { some: { toLevel: AuthorityLevel.PRESIDENT } } },
+      ],
     });
   });
 
