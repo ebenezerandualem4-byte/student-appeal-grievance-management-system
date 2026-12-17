@@ -1,5 +1,5 @@
-import { IacQueue } from '@/components/iac/IacQueue';
+import { IacDashboard } from '@/components/iac/IacDashboard';
 
-export default function IacQueuePage() {
-  return <IacQueue />;
+export default function IacDashboardPage() {
+  return <IacDashboard />;
 }
