@@ -91,7 +91,7 @@ components:
 
     DocumentType:
       type: string
-      enum: [EVIDENCE, INVESTIGATION_REPORT]
+      enum: [EVIDENCE, INVESTIGATION_REPORT, AUTHORITY_REPORT]
 
     ReferenceItem:
       type: object
@@ -1279,6 +1279,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /cases/{id}/authority-reports:
+    post:
+      summary: Upload authority report/finding for a case (Department, College, AVP, President)
+      description: >
+        Uploads a single authority report or finding file (PDF, JPEG, or PNG, max 10 MB) for the case.
+        Only the authority currently assigned to the case may upload. The file is stored in the private
+        Supabase Storage bucket and recorded as DocumentType AUTHORITY_REPORT. Reports remain visible in
+        case detail for upper authorities and are preserved in the case record.
+      tags: [Documents]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Authority report/finding file (PDF, JPEG, or PNG, max 10 MB)
+      responses:
+        "201":
+          description: Authority report uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/DocumentItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /documents/{docId}/download:
     get:
