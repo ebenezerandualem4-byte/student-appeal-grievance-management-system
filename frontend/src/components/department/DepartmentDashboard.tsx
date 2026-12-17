@@ -2,11 +2,28 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, FolderKanban, Inbox, RefreshCw } from 'lucide-react';
+import { ArrowRight, Eye, FolderKanban, Inbox, RefreshCw } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Alert, Button } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { listDepartmentCases } from '@/lib/department';
+import type { CaseListItem } from '@/types/case';
+
+function formatStatus(status: string) {
+  return status
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(value));
+}
 
 export function DepartmentDashboard() {
   const { user } = useAuth();
@@ -15,6 +32,7 @@ export function DepartmentDashboard() {
     forwarded: 0,
     review: 0,
   });
+  const [recentCases, setRecentCases] = useState<CaseListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -49,6 +67,21 @@ export function DepartmentDashboard() {
         if (active) setIsLoading(false);
       });
 
+    void listDepartmentCases(1, 5)
+      .then((recent) => {
+        if (active) setRecentCases(recent.items);
+      })
+      .catch((recentError: unknown) => {
+        if (!active) return;
+        setRecentCases([]);
+        setError((current) =>
+          current ??
+          (recentError instanceof Error
+            ? recentError.message
+            : 'Recent cases could not be loaded.'),
+        );
+      });
+
     return () => {
       active = false;
     };
@@ -56,22 +89,22 @@ export function DepartmentDashboard() {
 
   return (
     <PageContainer
-      title="Department Dashboard"
-      description={
-        user?.departmentId
-          ? 'Review your department’s assigned appeals and formal decisions.'
-          : 'Review your department’s assigned appeals and formal decisions.'
-      }
+      title={user ? `Welcome, ${user.fullName}` : 'Welcome'}
+      description={`Signed in as Department Head (${user?.email ?? ''})`}
       actions={
         <Button
           variant="outline"
           size="sm"
-          isLoading={isLoading}
-          loadingText="Refreshing"
+          disabled={isLoading}
+          aria-label="Refresh department dashboard"
+          title="Refresh department dashboard"
+          className="h-10 w-10 px-0"
           onClick={() => setLoadAttempt((attempt) => attempt + 1)}
         >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          Refresh
+          <RefreshCw
+            className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
         </Button>
       }
     >
@@ -87,6 +120,7 @@ export function DepartmentDashboard() {
               Retry
             </button>
           </div>
+
         </Alert>
       )}
 
@@ -146,6 +180,83 @@ export function DepartmentDashboard() {
           </div>
         </div>
       </div>
+
+      <section className="mt-8" aria-labelledby="department-recent-cases-heading">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2
+            id="department-recent-cases-heading"
+            className="font-display text-xl font-bold text-slate-900"
+          >
+            Recent Cases
+          </h2>
+          <Link
+            href="/department/cases"
+            className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+          >
+            View all cases
+          </Link>
+        </div>
+
+        {isLoading && recentCases.length === 0 ? (
+          <div className="grid gap-3">
+            {[1, 2, 3].map((item) => (
+              <div
+                key={item}
+                className="h-24 animate-pulse rounded-xl border border-slate-200 bg-slate-100"
+                aria-hidden="true"
+              />
+            ))}
+          </div>
+        ) : recentCases.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-surface p-8 text-center">
+            <Inbox className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
+            <p className="mt-3 font-semibold text-slate-800">No recent cases</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Cases forwarded to your department will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            {recentCases.map((item) => (
+              <article
+                key={item.id}
+                className="grid gap-3 rounded-xl border border-slate-200 bg-surface p-4 transition-colors hover:border-brand-300 sm:grid-cols-[1fr_auto] sm:items-center"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-brand-700">
+                    {item.caseNumber}
+                  </p>
+                  <p className="mt-1 truncate font-semibold text-slate-900">
+                    {item.title}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {item.category.name} · {item.department.name} · Submitted{' '}
+                    {formatDate(item.submissionDate)}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-3 sm:justify-end">
+                  <div className="sm:text-right">
+                    <span className="inline-flex rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+                      {formatStatus(item.currentStatus)}
+                    </span>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Updated {formatDate(item.updatedAt)}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/department/cases/${item.id}`}
+                    aria-label={`Review case ${item.caseNumber}`}
+                    title={`Review case ${item.caseNumber}`}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
+                  >
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </PageContainer>
   );
 }

@@ -267,6 +267,12 @@ export function DepartmentCaseReview({
     setIsEscalating(true);
     setFeedback(null);
     try {
+      if (!departmentDecision) {
+        await createDepartmentDecision(caseId, {
+          outcome: 'UNRESOLVED_ESCALATE',
+          description: `Escalation to College: ${escalationReason.trim()}`,
+        });
+      }
       const response = await escalateDepartmentCase(caseId, {
         reason: escalationReason.trim(),
       });
@@ -422,110 +428,146 @@ export function DepartmentCaseReview({
           {canRecordDecision && (
             <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
               <h2 className="font-display text-lg font-bold text-slate-900">
-                Record Department decision
+                Department decision
               </h2>
-              <form className="mt-5 grid gap-4" onSubmit={(event) => void submitDecision(event)}>
-                <fieldset className="grid gap-2">
-                  <legend className="mb-2 text-sm font-semibold text-slate-700">
-                    Decision outcome
-                  </legend>
-                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3">
-                    <input
-                      type="radio"
-                      name="outcome"
-                      value="RESOLVED"
-                      checked={outcome === 'RESOLVED'}
-                      onChange={() => setOutcome('RESOLVED')}
-                      className="mt-1 accent-brand-600"
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setOutcome('RESOLVED')}
+                  className={`rounded-xl border p-4 text-left transition-colors ${
+                    outcome === 'RESOLVED'
+                      ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-100'
+                      : 'border-slate-200 hover:border-brand-300'
+                  }`}
+                >
+                  <span className="block text-sm font-semibold text-slate-900">Resolved</span>
+                  <span className="mt-1 block text-xs leading-5 text-slate-600">
+                    Record the Department decision and close the case.
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOutcome('UNRESOLVED_ESCALATE')}
+                  className={`rounded-xl border p-4 text-left transition-colors ${
+                    outcome === 'UNRESOLVED_ESCALATE'
+                      ? 'border-amber-600 bg-amber-50 ring-2 ring-amber-100'
+                      : 'border-slate-200 hover:border-amber-300'
+                  }`}
+                >
+                  <span className="block text-sm font-semibold text-slate-900">
+                    Unresolved
+                  </span>
+                  <span className="mt-1 block text-xs leading-5 text-slate-600">
+                    Escalate the case to the College with a reason.
+                  </span>
+                </button>
+              </div>
+
+              {outcome === 'RESOLVED' ? (
+                <form
+                  className="mt-5 grid gap-4"
+                  onSubmit={(event) => void submitDecision(event)}
+                >
+                  <div>
+                    <label htmlFor="decision-description" className="text-sm font-semibold text-slate-700">
+                      Decision explanation <span className="text-red-600">*</span>
+                    </label>
+                    <textarea
+                      id="decision-description"
+                      required
+                      maxLength={5000}
+                      rows={5}
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                      aria-invalid={Boolean(fieldErrors.description)}
+                      className={`mt-1.5 w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-4 ${
+                        fieldErrors.description
+                          ? 'border-red-500 focus:ring-red-100'
+                          : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
+                      }`}
                     />
-                    <span>
-                      <span className="block text-sm font-semibold text-slate-900">Resolved</span>
-                      <span className="mt-0.5 block text-xs text-slate-600">
-                        Record the decision, then close the case.
-                      </span>
-                    </span>
-                  </label>
-                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3">
-                    <input
-                      type="radio"
-                      name="outcome"
-                      value="UNRESOLVED_ESCALATE"
-                      checked={outcome === 'UNRESOLVED_ESCALATE'}
-                      onChange={() => setOutcome('UNRESOLVED_ESCALATE')}
-                      className="mt-1 accent-brand-600"
+                    {fieldErrors.description && (
+                      <p role="alert" className="mt-1 text-xs font-medium text-red-600">
+                        {fieldErrors.description}
+                      </p>
+                    )}
+                    <p className="mt-1 text-right text-xs text-slate-500">
+                      {description.length}/5000
+                    </p>
+                  </div>
+
+                  <div>
+                    <label htmlFor="decision-recommendation" className="text-sm font-semibold text-slate-700">
+                      Recommendation <span className="font-normal text-slate-500">(optional)</span>
+                    </label>
+                    <textarea
+                      id="decision-recommendation"
+                      maxLength={5000}
+                      rows={3}
+                      value={recommendation}
+                      onChange={(event) => setRecommendation(event.target.value)}
+                      aria-invalid={Boolean(fieldErrors.recommendation)}
+                      className={`mt-1.5 w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-4 ${
+                        fieldErrors.recommendation
+                          ? 'border-red-500 focus:ring-red-100'
+                          : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
+                      }`}
                     />
-                    <span>
-                      <span className="block text-sm font-semibold text-slate-900">
-                        Unresolved — escalate to College
-                      </span>
-                      <span className="mt-0.5 block text-xs text-slate-600">
-                        Record the decision, then provide an escalation reason.
-                      </span>
-                    </span>
-                  </label>
-                </fieldset>
-
-                <div>
-                  <label htmlFor="decision-description" className="text-sm font-semibold text-slate-700">
-                    Decision explanation <span className="text-red-600">*</span>
-                  </label>
-                  <textarea
-                    id="decision-description"
-                    required
-                    maxLength={5000}
-                    rows={5}
-                    value={description}
-                    onChange={(event) => setDescription(event.target.value)}
-                    aria-invalid={Boolean(fieldErrors.description)}
-                    className={`mt-1.5 w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-4 ${
-                      fieldErrors.description
-                        ? 'border-red-500 focus:ring-red-100'
-                        : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
-                    }`}
-                  />
-                  {fieldErrors.description && (
-                    <p role="alert" className="mt-1 text-xs font-medium text-red-600">
-                      {fieldErrors.description}
+                    {fieldErrors.recommendation && (
+                      <p role="alert" className="mt-1 text-xs font-medium text-red-600">
+                        {fieldErrors.recommendation}
+                      </p>
+                    )}
+                    <p className="mt-1 text-right text-xs text-slate-500">
+                      {recommendation.length}/5000
                     </p>
-                  )}
-                  <p className="mt-1 text-right text-xs text-slate-500">
-                    {description.length}/5000
-                  </p>
-                </div>
+                  </div>
 
-                <div>
-                  <label htmlFor="decision-recommendation" className="text-sm font-semibold text-slate-700">
-                    Recommendation <span className="font-normal text-slate-500">(optional)</span>
-                  </label>
-                  <textarea
-                    id="decision-recommendation"
-                    maxLength={5000}
-                    rows={3}
-                    value={recommendation}
-                    onChange={(event) => setRecommendation(event.target.value)}
-                    aria-invalid={Boolean(fieldErrors.recommendation)}
-                    className={`mt-1.5 w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-4 ${
-                      fieldErrors.recommendation
-                        ? 'border-red-500 focus:ring-red-100'
-                        : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
-                    }`}
-                  />
-                  {fieldErrors.recommendation && (
-                    <p role="alert" className="mt-1 text-xs font-medium text-red-600">
-                      {fieldErrors.recommendation}
+                  <div>
+                    <Button type="submit" isLoading={isSavingDecision} loadingText="Recording decision">
+                      Record resolved decision
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="mt-5 grid gap-4">
+                  <div>
+                    <label htmlFor="escalation-reason" className="text-sm font-semibold text-slate-700">
+                      Escalation reason <span className="text-red-600">*</span>
+                    </label>
+                    <textarea
+                      id="escalation-reason"
+                      required
+                      maxLength={5000}
+                      rows={5}
+                      value={escalationReason}
+                      onChange={(event) => {
+                        setEscalationReason(event.target.value);
+                        if (escalationError) setEscalationError(null);
+                      }}
+                      aria-invalid={Boolean(escalationError)}
+                      className={`mt-1.5 w-full rounded-xl border px-3.5 py-3 text-sm text-slate-900 focus:outline-none focus:ring-4 ${
+                        escalationError
+                          ? 'border-red-500 focus:ring-red-100'
+                          : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
+                      }`}
+                    />
+                    {escalationError && (
+                      <p role="alert" className="mt-1 text-xs font-medium text-red-600">
+                        {escalationError}
+                      </p>
+                    )}
+                    <p className="mt-1 text-right text-xs text-slate-500">
+                      {escalationReason.length}/5000
                     </p>
-                  )}
-                  <p className="mt-1 text-right text-xs text-slate-500">
-                    {recommendation.length}/5000
-                  </p>
+                  </div>
+                  <div>
+                    <Button variant="secondary" onClick={openEscalationModal}>
+                      Escalate to College
+                    </Button>
+                  </div>
                 </div>
-
-                <div>
-                  <Button type="submit" isLoading={isSavingDecision} loadingText="Saving decision">
-                    Record decision
-                  </Button>
-                </div>
-              </form>
+              )}
             </section>
           )}
 
@@ -546,17 +588,17 @@ export function DepartmentCaseReview({
           {canEscalate && (
             <section className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 sm:p-5">
               <h2 className="font-display text-lg font-bold text-slate-900">
-                Escalate to College
+                Escalate unresolved case
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Provide the reason for forwarding this unresolved case to the College.
+                Add the reason and confirm escalation to the College.
               </p>
               <div className="mt-4">
-                <label htmlFor="escalation-reason" className="text-sm font-semibold text-slate-700">
+                <label htmlFor="escalation-reason-existing" className="text-sm font-semibold text-slate-700">
                   Escalation reason <span className="text-red-600">*</span>
                 </label>
                 <textarea
-                  id="escalation-reason"
+                  id="escalation-reason-existing"
                   required
                   maxLength={5000}
                   rows={4}
@@ -577,13 +619,12 @@ export function DepartmentCaseReview({
                     {escalationError}
                   </p>
                 )}
-                <p className="mt-1 text-right text-xs text-slate-500">
-                  {escalationReason.length}/5000
-                </p>
               </div>
               <Button
                 variant="secondary"
                 className="mt-3"
+                isLoading={isEscalating}
+                loadingText="Escalating"
                 onClick={openEscalationModal}
               >
                 Escalate to College

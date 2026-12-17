@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Search } from 'lucide-react';
+import { Eye, RefreshCw, Search } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Alert, Button, PageLoadingSkeleton, Select } from '@/components/ui';
 import { listDepartmentCases } from '@/lib/department';
@@ -87,11 +87,17 @@ export function DepartmentQueue({ embedded = false }: { embedded?: boolean }) {
       actions={embedded ? undefined :
         <Button
           variant="outline"
-          onClick={() => setLoadAttempt((attempt) => attempt + 1)}
-          isLoading={isLoading}
-          loadingText="Refreshing"
+        size="sm"
+        disabled={isLoading}
+        aria-label="Refresh department queue"
+        title="Refresh department queue"
+        className="h-10 w-10 px-0"
+        onClick={() => setLoadAttempt((attempt) => attempt + 1)}
         >
-          Refresh queue
+        <RefreshCw
+          className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`}
+          aria-hidden="true"
+        />
         </Button>
       }
       className={embedded ? 'px-0 py-0' : ''}
@@ -190,10 +196,11 @@ export function DepartmentQueue({ embedded = false }: { embedded?: boolean }) {
                   </div>
                   <Link
                     href={`/department/cases/${item.id}`}
-                    className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
+                    aria-label={`Review case ${item.caseNumber}`}
+                    title={`Review case ${item.caseNumber}`}
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
                   >
-                    Review case
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    <Eye className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
               </article>
