@@ -335,7 +335,10 @@ export function buildCaseScopeWhere(user: AuthenticatedUser): Prisma.CaseWhereIn
       }
       return {
         departmentId: user.departmentId,
-        currentStatus: { notIn: [...PRE_DEPARTMENT_STATUSES] },
+        currentLevel: CaseStage.DEPARTMENT,
+        currentStatus: {
+          in: [CaseStatus.FORWARDED_TO_DEPARTMENT, CaseStatus.DEPARTMENT_REVIEW],
+        },
       };
 
     case RoleName.COLLEGE:
