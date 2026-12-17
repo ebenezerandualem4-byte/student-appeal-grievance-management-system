@@ -179,7 +179,7 @@ export async function canReadCaseAsPreviousAuthority(
     return false;
   }
 
-  const [decisionCount, escalationCount] = await Promise.all([
+  const [decisionCount, escalationCount, courtReferralCount] = await Promise.all([
     prisma.decision.count({
       where: { caseId: caseRecord.id, authorityLevel },
     }),
@@ -189,9 +189,12 @@ export async function canReadCaseAsPreviousAuthority(
         OR: [{ fromLevel: authorityLevel }, { toLevel: authorityLevel }],
       },
     }),
+    user.role === RoleName.PRESIDENT && prisma.courtReferral?.count
+      ? prisma.courtReferral.count({ where: { caseId: caseRecord.id } })
+      : Promise.resolve(0),
   ]);
 
-  return decisionCount > 0 || escalationCount > 0;
+  return decisionCount > 0 || escalationCount > 0 || courtReferralCount > 0;
 }
 
 /**
