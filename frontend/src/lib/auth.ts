@@ -34,8 +34,9 @@ export function getDashboardPathForRole(role: RoleName): string {
   switch (role) {
     case 'INITIAL_APPEAL_COMMITTEE':
       return '/iac';
-    case 'STUDENT':
     case 'DEPARTMENT':
+      return '/department';
+    case 'STUDENT':
     case 'COLLEGE':
     case 'ACADEMIC_VICE_PRESIDENT':
     case 'PRESIDENT':
