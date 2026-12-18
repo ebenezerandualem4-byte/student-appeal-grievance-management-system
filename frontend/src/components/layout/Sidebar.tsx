@@ -57,6 +57,17 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
     ];
   }
 
+  if (
+    role === 'COLLEGE' ||
+    role === 'ACADEMIC_VICE_PRESIDENT' ||
+    role === 'PRESIDENT'
+  ) {
+    return [
+      { label: 'Dashboard', href: '/authority', icon: LayoutDashboard },
+      { label: 'Case Queue', href: '/authority/cases', icon: FolderKanban },
+    ];
+  }
+
   return [
     { label: 'Review Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { label: 'Case Queue', href: '/dashboard#cases', icon: FolderKanban },
@@ -116,6 +127,7 @@ function SidebarContent({
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
+
     try {
       await onLogout();
     } finally {
@@ -164,7 +176,9 @@ function SidebarContent({
           const isActive =
             pathname === itemPath ||
             (!item.href.includes('#') &&
-              !['/dashboard', '/iac', '/department'].includes(itemPath) &&
+              !['/dashboard', '/iac', '/department', '/authority'].includes(
+                itemPath
+              ) &&
               pathname.startsWith(`${itemPath}/`));
 
           return (
@@ -188,6 +202,7 @@ function SidebarContent({
                 }`}
                 aria-hidden="true"
               />
+
               {!collapsed && <span>{item.label}</span>}
             </Link>
           );
@@ -259,6 +274,7 @@ function SidebarContent({
                 <span className="block truncate text-sm font-semibold text-slate-800">
                   {user.fullName}
                 </span>
+
                 <span className="block truncate text-xs text-slate-500">
                   Profile &amp; settings
                 </span>
@@ -278,6 +294,9 @@ function SidebarContent({
   );
 }
 
+/**
+ * Role-aware sidebar with a collapsible desktop layout and mobile drawer.
+ */
 export function Sidebar({
   role,
   user,

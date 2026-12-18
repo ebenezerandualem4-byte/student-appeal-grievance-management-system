@@ -10,6 +10,7 @@ import {
   getAuthorityConfig,
   notifyStudent,
 } from './decision-workflow.helpers';
+import { NotificationEventType } from '../notification.service';
 
 export interface ClosedCaseResult {
   case: {
@@ -85,8 +86,8 @@ export async function closeCase(
     await notifyStudent(tx, {
       studentId: caseRecord.studentId,
       caseId,
-      title: 'Case resolved and closed',
-      message: `Your case ${caseRecord.caseNumber} (${caseRecord.title}) has been resolved and closed by the ${config.label}.`,
+      caseNumber: caseRecord.caseNumber,
+      eventType: NotificationEventType.CASE_CLOSED,
     });
 
     return {

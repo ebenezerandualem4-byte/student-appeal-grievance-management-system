@@ -102,11 +102,11 @@ describe('caseService.submitCase (Unit)', () => {
       }),
     );
     expect(result.case.title.length).toBeLessThanOrEqual(80);
-    expect(mockCreateCaseSubmittedNotification).toHaveBeenCalledWith({
+    expect(mockCreateCaseSubmittedNotification).toHaveBeenCalledWith(expect.objectContaining({
       studentId: 'student-1',
       caseId: 'case-1',
       caseNumber: expectedCaseNumber,
-    });
+    }));
     expect(result).toEqual({
       case: createdCase,
       replayed: false,

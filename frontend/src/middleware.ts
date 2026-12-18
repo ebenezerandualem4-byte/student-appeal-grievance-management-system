@@ -11,6 +11,7 @@ const PROTECTED_PREFIXES = [
   '/reports',
   '/iac',
   '/department',
+  '/authority',
 ];
 
 const AUTH_ROUTES = ['/login', '/register'];
@@ -60,6 +61,7 @@ export const config = {
     '/reports/:path*',
     '/iac/:path*',
     '/department/:path*',
+    '/authority/:path*',
     '/login',
     '/register',
   ],

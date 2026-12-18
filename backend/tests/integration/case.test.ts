@@ -179,6 +179,27 @@ vi.mock('../../src/config/prisma', () => {
         },
       ),
     },
+    notification: {
+      create: vi.fn(
+        async ({
+          data,
+        }: {
+          data: { userId: string; caseId: string | null; title: string; message: string };
+        }) => {
+          if (failNotificationCreate) {
+            throw new Error('Notification service unavailable');
+          }
+          const notif: MockNotificationRecord = {
+            id: `notif-${mockNotifications.length + 1}`,
+            ...data,
+            isRead: false,
+            createdAt: new Date(),
+          };
+          mockNotifications.push(notif);
+          return notif;
+        },
+      ),
+    },
   };
 
   return {
