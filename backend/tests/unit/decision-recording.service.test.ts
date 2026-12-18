@@ -176,7 +176,7 @@ describe('recordDecision', () => {
       data: {
         userId: studentId,
         caseId,
-        title: 'Department decision recorded',
+        title: 'Decision recorded',
         message: expect.stringContaining(caseNumber),
       },
     });
@@ -243,7 +243,7 @@ describe('recordDecision', () => {
         data: {
           userId: studentId,
           caseId,
-          title: `${fixture.label} decision recorded`,
+          title: 'Decision recorded',
           message: expect.stringContaining(caseNumber),
         },
       });

@@ -4,6 +4,7 @@ import type { AuthenticatedUser } from '../types/express';
 import { ApiError } from '../utils/apiError';
 import { canReadCase } from './authorization.service';
 import { notifyStudent } from './decisions/decision-workflow.helpers';
+import { NotificationEventType } from './notification.service';
 
 export type CourtReferralStatus = 'PENDING' | 'RECORDED';
 
@@ -162,8 +163,8 @@ export async function referCaseToCourt(
       await notifyStudent(tx, {
         studentId: caseRecord.studentId,
         caseId,
-        title: 'Case referred to Court',
-        message: `Your case ${caseRecord.caseNumber} (${caseRecord.title}) has been referred to an external Court. View your case details for referral information.`,
+        caseNumber: caseRecord.caseNumber,
+        eventType: NotificationEventType.CASE_REFERRED_TO_COURT,
       });
 
       return {
@@ -284,8 +285,8 @@ export async function recordCourtOutcome(
       await notifyStudent(tx, {
         studentId: caseRecord.studentId,
         caseId,
-        title: 'Court outcome recorded',
-        message: `An external Court outcome has been recorded for your case ${caseRecord.caseNumber} (${caseRecord.title}).`,
+        caseNumber: caseRecord.caseNumber,
+        eventType: NotificationEventType.COURT_OUTCOME_RECORDED,
       });
 
       return {
