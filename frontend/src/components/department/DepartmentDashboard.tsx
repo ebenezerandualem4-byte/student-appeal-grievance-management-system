@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Eye, FolderKanban, Inbox, RefreshCw } from 'lucide-react';
@@ -71,9 +73,7 @@ export function DepartmentDashboard() {
       .catch((loadError: unknown) => {
         if (!active) return;
         setError(
-          loadError instanceof Error
-            ? loadError.message
-            : 'Department summary could not be loaded.',
+          getUserFacingApiError(loadError, 'Department summary could not be loaded.'),
         );
       })
       .finally(() => {
@@ -89,9 +89,7 @@ export function DepartmentDashboard() {
         setRecentCases([]);
         setError((current) =>
           current ??
-          (recentError instanceof Error
-            ? recentError.message
-            : 'Recent cases could not be loaded.'),
+          (getUserFacingApiError(recentError, 'Recent cases could not be loaded.')),
         );
       });
 

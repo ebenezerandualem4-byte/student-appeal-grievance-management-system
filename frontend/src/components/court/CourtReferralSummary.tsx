@@ -1,9 +1,10 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { useState } from 'react';
 import { Download, FileText, Scale } from 'lucide-react';
 import { Alert } from '@/components/ui';
-import { ApiClientError } from '@/lib/apiClient';
 import { getCaseEvidenceDownloadUrl } from '@/lib/cases';
 import type { CaseDocument, CourtReferralRecord } from '@/types/case';
 
@@ -50,9 +51,7 @@ export function CourtReferralSummary({
       window.open(response.data.signedUrl, '_blank', 'noopener,noreferrer');
     } catch (error) {
       setDownloadError(
-        error instanceof ApiClientError
-          ? error.message
-          : 'A secure download link could not be created.',
+        getUserFacingApiError(error, 'A secure download link could not be created.'),
       );
     } finally {
       setDownloadingId(null);

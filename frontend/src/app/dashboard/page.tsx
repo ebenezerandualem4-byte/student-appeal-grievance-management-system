@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -72,9 +74,7 @@ export default function DashboardPage() {
       .catch((error: unknown) => {
         if (!isCurrent) return;
         setCasesError(
-          error instanceof Error
-            ? error.message
-            : 'Your cases could not be loaded. Please try again.',
+          getUserFacingApiError(error, 'Your cases could not be loaded. Please try again.'),
         );
       })
       .finally(() => {

@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -104,7 +106,7 @@ function ReportForm({
           setFieldErrors(backendErrors);
           return;
         }
-        onError(error.message);
+        onError(getUserFacingApiError(error, 'The report could not be saved. Please try again.'));
       } else {
         onError('The report could not be saved. Please try again.');
       }
@@ -214,9 +216,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
           loadError instanceof ApiClientError &&
           (loadError.status === 403 || loadError.status === 404)
             ? 'This case is unavailable or is no longer assigned to the committee.'
-            : loadError instanceof Error
-              ? loadError.message
-              : 'The case could not be loaded.';
+            : getUserFacingApiError(loadError, 'The case could not be loaded.');
         setError(message);
       })
       .finally(() => {
@@ -249,9 +249,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
         variant: 'error',
         title: 'Evidence unavailable',
         message:
-          downloadError instanceof Error
-            ? downloadError.message
-            : 'A secure evidence download could not be started.',
+          getUserFacingApiError(downloadError, 'A secure evidence download could not be started.'),
       });
     } finally {
       setDownloadingId(null);
@@ -288,9 +286,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
         variant: 'error',
         title: 'Could not forward case',
         message:
-          forwardError instanceof Error
-            ? forwardError.message
-            : 'The case could not be forwarded. Please try again.',
+          getUserFacingApiError(forwardError, 'The case could not be forwarded. Please try again.'),
       });
     } finally {
       setIsForwarding(false);

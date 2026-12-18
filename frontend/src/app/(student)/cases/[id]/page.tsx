@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Download, FileText, ShieldCheck } from 'lucide-react';
@@ -63,7 +65,7 @@ export default function StudentCaseDetailPage() {
           setError(
             loadError.status === 403 || loadError.status === 404
               ? 'This case could not be found or you are not authorized to view it.'
-              : loadError.message,
+              : getUserFacingApiError(loadError, 'The case could not be loaded. Please try again.'),
           );
         } else {
           setError('The case could not be loaded. Please try again.');
@@ -83,9 +85,7 @@ export default function StudentCaseDetailPage() {
       window.open(response.data.signedUrl, '_blank', 'noopener,noreferrer');
     } catch (downloadError) {
       setError(
-        downloadError instanceof ApiClientError
-          ? downloadError.message
-          : 'A secure download could not be started.',
+        getUserFacingApiError(downloadError, 'A secure download could not be started.'),
       );
     } finally {
       setDownloadingId(null);
