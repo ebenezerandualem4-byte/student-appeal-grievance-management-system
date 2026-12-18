@@ -709,7 +709,7 @@ components:
 
   responses:
     BadRequest:
-      description: Request validation error (invalid body or path parameter)
+      description: Request validation error, malformed JSON, or invalid path parameter
       content:
         application/json:
           schema:
@@ -741,7 +741,7 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
 
     PayloadTooLarge:
-      description: Uploaded file exceeds maximum allowed size (10 MB)
+      description: JSON request body exceeds 1 MB or uploaded file exceeds 10 MB
       content:
         application/json:
           schema:
@@ -753,7 +753,7 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     InternalServerError:
-      description: Unexpected server error
+      description: Unexpected server error; the response contains no internal exception details
       content:
         application/json:
           schema:

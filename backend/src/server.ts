@@ -23,10 +23,8 @@ async function start(): Promise<void> {
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
 }
 
-void start().catch((error) => {
-  console.error(
-    error instanceof Error ? error.message : 'Supabase Storage verification failed.',
-  );
+void start().catch(() => {
+  console.error('Backend startup failed during storage verification');
   void prisma.$disconnect();
   process.exit(1);
 });

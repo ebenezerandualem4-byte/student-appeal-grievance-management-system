@@ -128,11 +128,8 @@ export const notificationService = {
         caseId: params.caseId,
         ...template,
       });
-    } catch (error) {
-      console.error(
-        'Failed to create case submission notification:',
-        error instanceof Error ? error.message : 'Unknown error',
-      );
+    } catch {
+      console.error('Failed to create case submission notification');
     }
   },
 };

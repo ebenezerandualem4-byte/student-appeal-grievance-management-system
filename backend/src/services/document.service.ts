@@ -204,11 +204,8 @@ export const documentService = {
     } catch (dbError) {
       try {
         await storageService.removeFile(storagePath);
-      } catch (cleanupError) {
-        console.error(
-          'Failed to clean up orphaned storage object:',
-          cleanupError instanceof Error ? cleanupError.message : 'Unknown error',
-        );
+      } catch {
+        console.error('Failed to clean up orphaned storage object');
       }
 
       throw dbError;
