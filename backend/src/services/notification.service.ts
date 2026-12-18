@@ -1,17 +1,123 @@
 import { notificationModel } from '../models/notification.model';
+import type { Prisma } from '@prisma/client';
+
+export const NotificationEventType = {
+  CASE_SUBMITTED: 'CASE_SUBMITTED',
+  CASE_UNDER_INVESTIGATION: 'CASE_UNDER_INVESTIGATION',
+  CASE_FORWARDED: 'CASE_FORWARDED',
+  CASE_STATUS_CHANGED: 'CASE_STATUS_CHANGED',
+  DECISION_RECORDED: 'DECISION_RECORDED',
+  CASE_ESCALATED: 'CASE_ESCALATED',
+  CASE_CLOSED: 'CASE_CLOSED',
+} as const;
+
+export type NotificationEventType =
+  (typeof NotificationEventType)[keyof typeof NotificationEventType];
+
+export interface NotificationTemplateParams {
+  caseNumber: string;
+  departmentName?: string;
+  authorityLabel?: string;
+  statusLabel?: string;
+}
+
+export function createNotificationTemplate(
+  eventType: NotificationEventType,
+  params: NotificationTemplateParams,
+): { title: string; message: string } {
+  switch (eventType) {
+    case NotificationEventType.CASE_SUBMITTED:
+      return {
+        title: 'Case submitted',
+        message: `Your case ${params.caseNumber} has been submitted for review.`,
+      };
+    case NotificationEventType.CASE_UNDER_INVESTIGATION:
+      return {
+        title: 'Case under investigation',
+        message: `Your case ${params.caseNumber} is now under investigation.`,
+      };
+    case NotificationEventType.CASE_FORWARDED:
+      return {
+        title: 'Case forwarded',
+        message: `Your case ${params.caseNumber} has been forwarded to ${params.departmentName ?? 'the appropriate department'} for review.`,
+      };
+    case NotificationEventType.CASE_STATUS_CHANGED:
+      return {
+        title: 'Case status changed',
+        message: `Your case ${params.caseNumber} is now ${params.statusLabel ?? 'in review'}.`,
+      };
+    case NotificationEventType.DECISION_RECORDED:
+      return {
+        title: 'Decision recorded',
+        message: `A decision has been recorded for your case ${params.caseNumber} by ${params.authorityLabel ?? 'the reviewing authority'}.`,
+      };
+    case NotificationEventType.CASE_ESCALATED:
+      return {
+        title: 'Case escalated',
+        message: `Your case ${params.caseNumber} has been escalated to ${params.authorityLabel ?? 'the next authority'} for review.`,
+      };
+    case NotificationEventType.CASE_CLOSED:
+      return {
+        title: 'Case resolved and closed',
+        message: `Your case ${params.caseNumber} has been resolved and closed.`,
+      };
+  }
+}
+
+async function createWithOptionalTransaction(
+  tx: Prisma.TransactionClient | undefined,
+  data: {
+    userId: string;
+    caseId: string;
+    title: string;
+    message: string;
+  },
+): Promise<void> {
+  if (tx) {
+    await tx.notification.create({ data });
+    return;
+  }
+  await notificationModel.create(data);
+}
 
 export const notificationService = {
+  async createCaseEventNotification(params: {
+    studentId: string;
+    caseId: string;
+    caseNumber: string;
+    eventType: NotificationEventType;
+    departmentName?: string;
+    authorityLabel?: string;
+    statusLabel?: string;
+    tx?: Prisma.TransactionClient;
+  }): Promise<void> {
+    const template = createNotificationTemplate(params.eventType, {
+      caseNumber: params.caseNumber,
+      departmentName: params.departmentName,
+      authorityLabel: params.authorityLabel,
+      statusLabel: params.statusLabel,
+    });
+    await createWithOptionalTransaction(params.tx, {
+      userId: params.studentId,
+      caseId: params.caseId,
+      ...template,
+    });
+  },
+
   async createCaseSubmittedNotification(params: {
     studentId: string;
     caseId: string;
     caseNumber: string;
+    tx?: Prisma.TransactionClient;
   }): Promise<void> {
     try {
-      await notificationModel.create({
+      const template = createNotificationTemplate(NotificationEventType.CASE_SUBMITTED, {
+        caseNumber: params.caseNumber,
+      });
+      await createWithOptionalTransaction(params.tx, {
         userId: params.studentId,
         caseId: params.caseId,
-        title: 'Case Submitted',
-        message: `Your appeal/grievance (${params.caseNumber}) has been submitted and assigned to the Initial Appeal Committee.`,
+        ...template,
       });
     } catch (error) {
       console.error(

@@ -11,6 +11,7 @@ import {
   getAuthorityConfig,
   notifyStudent,
 } from './decision-workflow.helpers';
+import { NotificationEventType } from '../notification.service';
 
 export interface EscalatedCaseResult {
   case: {
@@ -110,8 +111,9 @@ export async function escalateCase(
     await notifyStudent(tx, {
       studentId: caseRecord.studentId,
       caseId,
-      title: `Case escalated to ${next.label}`,
-      message: `Your case ${caseRecord.caseNumber} (${caseRecord.title}) has been escalated to the ${next.label} for further review.`,
+      caseNumber: caseRecord.caseNumber,
+      eventType: NotificationEventType.CASE_ESCALATED,
+      authorityLabel: next.label,
     });
 
     return {

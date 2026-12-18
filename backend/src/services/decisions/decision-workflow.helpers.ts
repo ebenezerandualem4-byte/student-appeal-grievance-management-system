@@ -4,6 +4,10 @@ import type { AuthenticatedUser } from '../../types/express';
 import { ApiError } from '../../utils/apiError';
 import type { AuthorityCaseRecord, AuthorityConfig } from './authority-hierarchy';
 import { findAuthorityConfig } from './authority-hierarchy';
+import {
+  notificationService,
+  NotificationEventType,
+} from '../notification.service';
 
 export function getAuthorityConfig(actor: AuthenticatedUser): AuthorityConfig {
   const config = findAuthorityConfig(actor.role);
@@ -76,14 +80,20 @@ export function authorityCaseSelect(config: AuthorityConfig) {
 
 export async function notifyStudent(
   tx: Prisma.TransactionClient,
-  params: { studentId: string; caseId: string; title: string; message: string },
+  params: {
+    studentId: string;
+    caseId: string;
+    caseNumber: string;
+    eventType: NotificationEventType;
+    authorityLabel?: string;
+  },
 ): Promise<void> {
-  await tx.notification.create({
-    data: {
-      userId: params.studentId,
-      caseId: params.caseId,
-      title: params.title,
-      message: params.message,
-    },
+  await notificationService.createCaseEventNotification({
+    studentId: params.studentId,
+    caseId: params.caseId,
+    caseNumber: params.caseNumber,
+    eventType: params.eventType,
+    authorityLabel: params.authorityLabel,
+    tx,
   });
 }
