@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { resourceIdSchema } from './common.validator';
 
 export const updateProfileSchema = z
   .object({
@@ -8,7 +9,7 @@ export const updateProfileSchema = z
       .min(2, 'Full name must be at least 2 characters')
       .max(100, 'Full name must be at most 100 characters')
       .optional(),
-    departmentId: z.string().trim().min(1, 'Department ID must be a nonempty string').optional(),
+    departmentId: resourceIdSchema.optional(),
   })
   .strict()
   .refine((data) => data.fullName !== undefined || data.departmentId !== undefined, {

@@ -7,6 +7,7 @@ import {
   canReadCaseAsPreviousAuthority,
 } from '../services/authorization.service';
 import { ApiError } from '../utils/apiError';
+import { resourceIdParamsSchema } from '../validators/common.validator';
 
 function getParam(req: Request, paramKey: string): string | undefined {
   const value = req.params[paramKey];
@@ -23,10 +24,7 @@ export function authorizeCaseAccess(paramKey = 'id'): RequestHandler {
         throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
       }
 
-      const caseId = getParam(req, paramKey);
-      if (!caseId) {
-        throw new ApiError(400, 'BAD_REQUEST', 'Case ID is required');
-      }
+      const { id: caseId } = resourceIdParamsSchema.parse({ id: getParam(req, paramKey) });
 
       const caseRecord = await prisma.case.findUnique({
         where: { id: caseId },
@@ -69,10 +67,7 @@ export function authorizeDocumentAccess(paramKey = 'docId'): RequestHandler {
         throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
       }
 
-      const docId = getParam(req, paramKey);
-      if (!docId) {
-        throw new ApiError(400, 'BAD_REQUEST', 'Document ID is required');
-      }
+      const { id: docId } = resourceIdParamsSchema.parse({ id: getParam(req, paramKey) });
 
       const document = await prisma.document.findUnique({
         where: { id: docId },
@@ -117,10 +112,9 @@ export function authorizeNotificationAccess(paramKey = 'id'): RequestHandler {
         throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
       }
 
-      const notificationId = getParam(req, paramKey);
-      if (!notificationId) {
-        throw new ApiError(400, 'BAD_REQUEST', 'Notification ID is required');
-      }
+      const { id: notificationId } = resourceIdParamsSchema.parse({
+        id: getParam(req, paramKey),
+      });
 
       const notification = await prisma.notification.findUnique({
         where: { id: notificationId },
