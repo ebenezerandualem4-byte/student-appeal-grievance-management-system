@@ -8,6 +8,7 @@ import { Alert, PageLoadingSkeleton, StudentCaseDetailSkeleton } from '@/compone
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/lib/apiClient';
 import { getCaseEvidenceDownloadUrl, getStudentCaseDetail } from '@/lib/cases';
+import { CourtReferralSummary } from '@/components/court/CourtReferralSummary';
 import type { CaseDetail } from '@/types/case';
 
 function formatStatus(status: string) {
@@ -170,6 +171,15 @@ export default function StudentCaseDetailPage() {
                 </div>
               </section>
             )}
+
+            {caseDetail.courtReferral && (
+              <CourtReferralSummary
+                courtReferral={caseDetail.courtReferral}
+                courtDocuments={caseDetail.documents.filter(
+                  (document) => document.documentType === 'COURT_DOCUMENT',
+                )}
+              />
+            )}
           </div>
 
           <aside className="grid min-w-0 content-start gap-4 md:sticky md:top-6 md:self-start">
@@ -186,11 +196,13 @@ export default function StudentCaseDetailPage() {
 
             <section className="min-w-0 rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
               <h2 className="font-display text-base font-bold text-slate-900">Evidence Documents</h2>
-              {caseDetail.documents.length === 0 ? (
+              {caseDetail.documents.filter((doc) => doc.documentType === 'EVIDENCE').length === 0 ? (
                 <p className="mt-3 text-sm text-slate-500">No evidence documents are available.</p>
               ) : (
                 <div className="mt-3 grid gap-2">
-                  {caseDetail.documents.map((document) => (
+                  {caseDetail.documents
+                    .filter((doc) => doc.documentType === 'EVIDENCE')
+                    .map((document) => (
                     <button
                       type="button"
                       key={document.id}
