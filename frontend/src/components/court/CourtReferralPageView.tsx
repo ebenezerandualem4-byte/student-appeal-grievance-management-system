@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
@@ -47,9 +49,7 @@ export function CourtReferralPageView({
       .catch((error: unknown) => {
         if (!active) return;
         setLoadError(
-          error instanceof Error
-            ? error.message
-            : 'The case could not be loaded.',
+          getUserFacingApiError(error, 'The case could not be loaded.'),
         );
       })
       .finally(() => {

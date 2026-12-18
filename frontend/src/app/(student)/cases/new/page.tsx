@@ -17,7 +17,7 @@ import { FormShell } from '@/components/forms/FormShell';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Alert, Button, LoadingScreen, Select } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
-import { ApiClientError } from '@/lib/apiClient';
+import { ApiClientError, getUserFacingApiError } from '@/lib/apiClient';
 import {
   getGrievanceCategories,
   getCaseEvidenceDownloadUrl,
@@ -109,14 +109,24 @@ function getUploadErrorMessage(error: unknown): string {
   switch (error.code) {
     case 'FILE_TOO_LARGE':
       return 'This file exceeds the 10 MB limit.';
+    case 'EMPTY_FILE':
+      return 'This file is empty. Choose a different file.';
     case 'UNSUPPORTED_FILE_TYPE':
     case 'FILE_TYPE_MISMATCH':
     case 'INVALID_FILE_SIGNATURE':
+    case 'FILE_CONTENT_MISMATCH':
       return 'This file is not a valid PDF, JPEG, or PNG.';
     case 'ATTACHMENT_LIMIT_EXCEEDED':
       return 'The maximum of five evidence files has been reached.';
+    case 'FILE_REQUIRED':
+    case 'INVALID_FILE_METADATA':
+    case 'FILE_UPLOAD_ERROR':
+      return 'This file could not be uploaded. Check the file and try again.';
     default:
-      return error.message;
+      return getUserFacingApiError(
+        error,
+        'The upload could not be completed. Check your connection and retry.',
+      );
   }
 }
 
@@ -162,7 +172,10 @@ function getDownloadErrorMessage(error: unknown): string {
     case 'STORAGE_URL_FAILED':
       return 'A secure download link could not be created. Please try again.';
     default:
-      return error.message;
+      return getUserFacingApiError(
+        error,
+        'A secure download could not be started. Please try again.',
+      );
   }
 }
 
@@ -227,9 +240,10 @@ export default function NewCasePage() {
       .catch((error: unknown) => {
         if (!isCurrent) return;
         setReferencesError(
-          error instanceof ApiClientError
-            ? error.message
-            : 'Could not load active departments and categories.',
+          getUserFacingApiError(
+            error,
+            'Could not load active departments and categories. Please try again.',
+          ),
         );
       })
       .finally(() => {
@@ -355,7 +369,7 @@ export default function NewCasePage() {
               ? 'That category is no longer available. Reload the choices and try again.'
               : error.code === 'NETWORK_ERROR'
                 ? 'The case service could not be reached. Check your connection and retry; your submission key will be reused safely.'
-                : error.message,
+                : getUserFacingApiError(error, 'Your case could not be submitted. Please try again. If the problem continues, contact support.'),
         );
       } else {
         setServerError(

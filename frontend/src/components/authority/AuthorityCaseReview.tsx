@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { use, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -116,9 +118,7 @@ export function AuthorityCaseReview({
       .catch((error: unknown) => {
         if (!active) return;
         setLoadError(
-          error instanceof Error
-            ? error.message
-            : 'The case could not be loaded.',
+          getUserFacingApiError(error, 'The case could not be loaded.'),
         );
       })
       .finally(() => {
@@ -254,9 +254,7 @@ export function AuthorityCaseReview({
         variant: 'error',
         title: 'Could not record decision',
         message:
-          error instanceof Error
-            ? error.message
-            : 'The decision could not be recorded. Please try again.',
+          getUserFacingApiError(error, 'The decision could not be recorded. Please try again.'),
       });
     } finally {
       setIsSavingDecision(false);
@@ -313,9 +311,7 @@ export function AuthorityCaseReview({
         variant: 'error',
         title: 'Could not escalate case',
         message:
-          error instanceof Error
-            ? error.message
-            : 'The case could not be escalated. Please try again.',
+          getUserFacingApiError(error, 'The case could not be escalated. Please try again.'),
       });
     } finally {
       setIsEscalating(false);
@@ -349,9 +345,7 @@ export function AuthorityCaseReview({
         variant: 'error',
         title: 'Could not close case',
         message:
-          error instanceof Error
-            ? error.message
-            : 'The case could not be closed. Please try again.',
+          getUserFacingApiError(error, 'The case could not be closed. Please try again.'),
       });
     } finally {
       setIsClosing(false);
@@ -368,9 +362,7 @@ export function AuthorityCaseReview({
         variant: 'error',
         title: 'Could not download document',
         message:
-          error instanceof Error
-            ? error.message
-            : 'The secure document link could not be created.',
+          getUserFacingApiError(error, 'The secure document link could not be created.'),
       });
     } finally {
       setDownloadingId(null);
@@ -419,9 +411,7 @@ export function AuthorityCaseReview({
         variant: 'error',
         title: 'Could not upload authority report',
         message:
-          error instanceof Error
-            ? error.message
-            : 'The authority report could not be uploaded.',
+          getUserFacingApiError(error, 'The authority report could not be uploaded.'),
       });
     } finally {
       setIsUploadingReport(false);

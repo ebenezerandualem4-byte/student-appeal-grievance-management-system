@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -53,7 +55,7 @@ export default function StudentCasesPage() {
       })
       .catch((loadError: unknown) => {
         if (isCurrent) {
-          setError(loadError instanceof Error ? loadError.message : 'Cases could not be loaded.');
+          setError(getUserFacingApiError(loadError, 'Cases could not be loaded.'));
         }
       })
       .finally(() => {

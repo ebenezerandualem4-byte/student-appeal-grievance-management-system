@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Eye, RefreshCw, Search } from 'lucide-react';
@@ -58,9 +60,7 @@ export function DepartmentQueue({ embedded = false }: { embedded?: boolean }) {
       .catch((loadError: unknown) => {
         if (!active) return;
         setError(
-          loadError instanceof Error
-            ? loadError.message
-            : 'The department queue could not be loaded.',
+          getUserFacingApiError(loadError, 'The department queue could not be loaded.'),
         );
       })
       .finally(() => {
