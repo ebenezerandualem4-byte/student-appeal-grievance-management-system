@@ -125,6 +125,20 @@ describe('POST /api/v1/cases/:id/investigation-reports', () => {
     );
   });
 
+  it('rejects unexpected investigation-report body fields before creating a report', async () => {
+    const res = await request(app)
+      .post(url)
+      .set('Cookie', cookieFor(iacUserId))
+      .send({ ...body, actorId: 'forged-actor' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'actorId' })]),
+    );
+    expect(createReportMock).not.toHaveBeenCalled();
+  });
+
   it('uses the database role, not the JWT role claim, for authorization', async () => {
     findByIdMock.mockResolvedValue(activeStudentUser);
 
