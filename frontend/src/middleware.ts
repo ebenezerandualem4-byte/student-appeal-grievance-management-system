@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 
 const PROTECTED_PREFIXES = [
@@ -6,6 +7,7 @@ const PROTECTED_PREFIXES = [
   '/profile',
   '/users',
   '/departments',
+  '/categories',
   '/reports',
   '/iac',
   '/department',
@@ -55,6 +57,7 @@ export const config = {
     '/profile/:path*',
     '/users/:path*',
     '/departments/:path*',
+    '/categories/:path*',
     '/reports/:path*',
     '/iac/:path*',
     '/department/:path*',
