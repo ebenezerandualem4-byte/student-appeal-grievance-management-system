@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Eye, FolderKanban, Inbox, RefreshCw } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, FolderKanban, Inbox, RefreshCw } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Alert, Button } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
@@ -25,12 +25,22 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function isActiveDepartmentStatus(item: CaseListItem) {
+  return (
+    item.currentLevel === 'DEPARTMENT' &&
+    ['FORWARDED_TO_DEPARTMENT', 'DEPARTMENT_REVIEW'].includes(
+      item.currentStatus,
+    )
+  );
+}
+
 export function DepartmentDashboard() {
   const { user } = useAuth();
   const [counts, setCounts] = useState({
     active: 0,
     forwarded: 0,
     review: 0,
+    closed: 0,
   });
   const [recentCases, setRecentCases] = useState<CaseListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -43,16 +53,19 @@ export function DepartmentDashboard() {
     setError(null);
 
     void Promise.all([
-      listDepartmentCases(1, 1),
       listDepartmentCases(1, 1, 'FORWARDED_TO_DEPARTMENT'),
       listDepartmentCases(1, 1, 'DEPARTMENT_REVIEW'),
+      listDepartmentCases(1, 1, 'RESOLVED_CLOSED'),
     ])
-      .then(([allCases, forwardedCases, reviewCases]) => {
+      .then(([forwardedCases, reviewCases, closedCases]) => {
         if (!active) return;
+        const forwardedCount = forwardedCases.meta.totalItems;
+        const reviewCount = reviewCases.meta.totalItems;
         setCounts({
-          active: allCases.meta.totalItems,
-          forwarded: forwardedCases.meta.totalItems,
-          review: reviewCases.meta.totalItems,
+          active: forwardedCount + reviewCount,
+          forwarded: forwardedCount,
+          review: reviewCount,
+          closed: closedCases.meta.totalItems,
         });
       })
       .catch((loadError: unknown) => {
@@ -124,7 +137,7 @@ export function DepartmentDashboard() {
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-xs sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -176,6 +189,22 @@ export function DepartmentDashboard() {
             </div>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
               <RefreshCw className="h-5 w-5" aria-hidden="true" />
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-xs sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+                Closed
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-slate-900">
+                {counts.closed}
+              </p>
+            </div>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
             </span>
           </div>
         </div>
@@ -239,14 +268,33 @@ export function DepartmentDashboard() {
                     <span className="inline-flex rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
                       {formatStatus(item.currentStatus)}
                     </span>
+                    <span
+                      className={`ml-2 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
+                        isActiveDepartmentStatus(item)
+                          ? 'bg-brand-50 text-brand-700'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {isActiveDepartmentStatus(item) ? 'Active' : 'Read-only'}
+                    </span>
                     <p className="mt-1 text-xs text-slate-500">
                       Updated {formatDate(item.updatedAt)}
                     </p>
                   </div>
                   <Link
                     href={`/department/cases/${item.id}`}
-                    aria-label={`Review case ${item.caseNumber}`}
-                    title={`Review case ${item.caseNumber}`}
+                    aria-label={
+                      item.currentStatus === 'RESOLVED_CLOSED' ||
+                      item.currentLevel !== 'DEPARTMENT'
+                        ? `View read-only case ${item.caseNumber}`
+                        : `Review case ${item.caseNumber}`
+                    }
+                    title={
+                      item.currentStatus === 'RESOLVED_CLOSED' ||
+                      item.currentLevel !== 'DEPARTMENT'
+                        ? 'View read-only'
+                        : 'Review case'
+                    }
                     className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
                   >
                     <Eye className="h-4 w-4" aria-hidden="true" />

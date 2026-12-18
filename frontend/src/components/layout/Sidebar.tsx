@@ -56,6 +56,17 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
     ];
   }
 
+  if (
+    role === 'COLLEGE' ||
+    role === 'ACADEMIC_VICE_PRESIDENT' ||
+    role === 'PRESIDENT'
+  ) {
+    return [
+      { label: 'Dashboard', href: '/authority', icon: LayoutDashboard },
+      { label: 'Case Queue', href: '/authority/cases', icon: FolderKanban },
+    ];
+  }
+
   return [
     { label: 'Review Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { label: 'Case Queue', href: '/dashboard#cases', icon: FolderKanban },
@@ -151,6 +162,11 @@ function SidebarContent({
           const itemPath = item.href.split('#')[0];
           const isActive =
             pathname === itemPath ||
+            (itemPath !== '/dashboard' &&
+              itemPath !== '/department' &&
+              itemPath !== '/authority' &&
+              itemPath !== '/iac' &&
+              !item.href.includes('#') &&
             (!item.href.includes('#') &&
               !['/dashboard', '/iac', '/department'].includes(itemPath) &&
               pathname.startsWith(itemPath));
