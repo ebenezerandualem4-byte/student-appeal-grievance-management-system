@@ -56,7 +56,11 @@ export function deriveCaseHistoryEventType(
   if (description.includes('court outcome')) {
     return CaseHistoryEventType.COURT_OUTCOME_RECORDED;
   }
-  if (description.includes('court referral') || description.includes('referred to court')) {
+  if (
+    description.includes('court referral') ||
+    description.includes('referred to court') ||
+    description.includes('referred to external court')
+  ) {
     return CaseHistoryEventType.COURT_REFERRED;
   }
   if (description.includes('closed')) return CaseHistoryEventType.CASE_CLOSED;
