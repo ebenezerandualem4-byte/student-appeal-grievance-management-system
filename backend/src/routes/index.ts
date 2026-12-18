@@ -8,6 +8,7 @@ import referenceRouter from './reference.routes';
 import userRouter from './user.routes';
 import iacInvestigationRouter from './iac-investigation.route';
 import decisionRouter from './decision.routes';
+import notificationRouter from './notification.routes';
 
 const router = Router();
 
@@ -32,5 +33,6 @@ router.use('/documents', documentRouter);
 router.use(referenceRouter);
 router.use(iacInvestigationRouter);
 router.use(decisionRouter);
+router.use('/notifications', notificationRouter);
 
 export default router;

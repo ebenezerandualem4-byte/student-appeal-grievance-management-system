@@ -154,7 +154,7 @@ describe('escalateCase', () => {
       data: {
         userId: studentId,
         caseId,
-        title: 'Case escalated to College',
+        title: 'Case escalated',
         message: expect.stringContaining(caseNumber),
       },
     });
@@ -273,7 +273,7 @@ describe('escalateCase', () => {
         data: {
           userId: studentId,
           caseId,
-          title: `Case escalated to ${next.label}`,
+          title: 'Case escalated',
           message: expect.stringContaining(caseNumber),
         },
       });
