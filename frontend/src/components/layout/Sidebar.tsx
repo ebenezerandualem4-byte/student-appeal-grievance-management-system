@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  BarChart3,
   Building2,
   ChevronDown,
   FilePlus2,
@@ -40,6 +41,7 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
       { label: 'User Management', href: '/users', icon: Users },
       { label: 'Departments', href: '/departments', icon: Building2 },
       { label: 'Grievance Categories', href: '/categories', icon: Tags },
+      { label: 'Reports', href: '/reports', icon: BarChart3 },
     ];
   }
 
@@ -54,6 +56,7 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
     return [
       { label: 'Dashboard', href: '/department', icon: LayoutDashboard },
       { label: 'Case Queue', href: '/department/cases', icon: FolderKanban },
+      { label: 'Reports', href: '/reports', icon: BarChart3 },
     ];
   }
 
@@ -65,6 +68,7 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
     return [
       { label: 'Dashboard', href: '/authority', icon: LayoutDashboard },
       { label: 'Case Queue', href: '/authority/cases', icon: FolderKanban },
+      { label: 'Reports', href: '/reports', icon: BarChart3 },
     ];
   }
 
