@@ -176,54 +176,6 @@ describe('GET /api/v1/cases/:id', () => {
       investigationReports: [],
     });
 
-    describe('GET /api/v1/cases/:id/history', () => {
-      it('returns chronological history for an authenticated case reader', async () => {
-        listCaseHistoryMock.mockResolvedValue({
-          events: [{
-            id: 'history-1',
-            caseId: 'case-1',
-            actor: { id: iacUserId, name: 'IAC Member' },
-            eventType: 'CASE_SUBMITTED',
-            activityDescription: 'CASE_SUBMITTED: Case submitted by student.',
-            previousStatus: null,
-            newStatus: CaseStatus.SUBMITTED,
-            activityDate: '2026-12-18T08:00:00.000Z',
-          }],
-          pagination: { page: 1, limit: 10, totalItems: 1, totalPages: 1 },
-        });
-
-        const res = await request(app)
-          .get('/api/v1/cases/case-1/history?page=1&limit=10')
-          .set('Cookie', cookieFor(iacUserId));
-
-        expect(res.status).toBe(200);
-        expect(res.body.data[0]).toMatchObject({
-          eventType: 'CASE_SUBMITTED',
-          actor: { id: iacUserId, name: 'IAC Member' },
-          previousStatus: null,
-          newStatus: CaseStatus.SUBMITTED,
-        });
-        expect(listCaseHistoryMock).toHaveBeenCalledWith(
-          { id: iacUserId, role: RoleName.INITIAL_APPEAL_COMMITTEE, departmentId: null },
-          'case-1',
-          1,
-          10,
-        );
-      });
-
-      it('requires authentication and rejects invalid pagination', async () => {
-        const unauthenticated = await request(app).get('/api/v1/cases/case-1/history');
-        expect(unauthenticated.status).toBe(401);
-        expect(listCaseHistoryMock).not.toHaveBeenCalled();
-
-        const invalid = await request(app)
-          .get('/api/v1/cases/case-1/history?page=0')
-          .set('Cookie', cookieFor(iacUserId));
-        expect(invalid.status).toBe(400);
-        expect(listCaseHistoryMock).not.toHaveBeenCalled();
-      });
-    });
-
     const res = await request(app).get('/api/v1/cases/case-1').set('Cookie', cookieFor(iacUserId));
 
     expect(res.status).toBe(200);
@@ -271,5 +223,53 @@ describe('GET /api/v1/cases/:id', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('CASE_NOT_FOUND');
+  });
+});
+
+describe('GET /api/v1/cases/:id/history', () => {
+  it('returns chronological history for an authenticated case reader', async () => {
+    listCaseHistoryMock.mockResolvedValue({
+      events: [{
+        id: 'history-1',
+        caseId: 'case-1',
+        actor: { id: iacUserId, name: 'IAC Member' },
+        eventType: 'CASE_SUBMITTED',
+        activityDescription: 'CASE_SUBMITTED: Case submitted by student.',
+        previousStatus: null,
+        newStatus: CaseStatus.SUBMITTED,
+        activityDate: '2026-12-18T08:00:00.000Z',
+      }],
+      pagination: { page: 1, limit: 10, totalItems: 1, totalPages: 1 },
+    });
+
+    const res = await request(app)
+      .get('/api/v1/cases/case-1/history?page=1&limit=10')
+      .set('Cookie', cookieFor(iacUserId));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data[0]).toMatchObject({
+      eventType: 'CASE_SUBMITTED',
+      actor: { id: iacUserId, name: 'IAC Member' },
+      previousStatus: null,
+      newStatus: CaseStatus.SUBMITTED,
+    });
+    expect(listCaseHistoryMock).toHaveBeenCalledWith(
+      { id: iacUserId, role: RoleName.INITIAL_APPEAL_COMMITTEE, departmentId: null },
+      'case-1',
+      1,
+      10,
+    );
+  });
+
+  it('requires authentication and rejects invalid pagination', async () => {
+    const unauthenticated = await request(app).get('/api/v1/cases/case-1/history');
+    expect(unauthenticated.status).toBe(401);
+    expect(listCaseHistoryMock).not.toHaveBeenCalled();
+
+    const invalid = await request(app)
+      .get('/api/v1/cases/case-1/history?page=0')
+      .set('Cookie', cookieFor(iacUserId));
+    expect(invalid.status).toBe(400);
+    expect(listCaseHistoryMock).not.toHaveBeenCalled();
   });
 });

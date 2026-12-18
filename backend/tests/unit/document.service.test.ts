@@ -274,7 +274,7 @@ describe('documentService (Unit)', () => {
         });
         await prev;
         try {
-          return await cb({});
+          return await cb({ caseHistory: { create: mockHistoryCreate } });
         } finally {
           release();
         }
