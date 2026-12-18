@@ -1,12 +1,15 @@
 import { AccountStatus, RoleName } from '@prisma/client';
 import { z } from 'zod';
+import { resourceIdParamsSchema, resourceIdSchema } from './common.validator';
+
+export const adminIdParamsSchema = resourceIdParamsSchema;
 
 export const adminListUsersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(10),
   role: z.nativeEnum(RoleName).optional(),
   accountStatus: z.nativeEnum(AccountStatus).optional(),
-  departmentId: z.string().trim().min(1).optional(),
+  departmentId: resourceIdSchema.optional(),
   search: z.string().trim().max(100).optional(),
 });
 
@@ -23,7 +26,7 @@ export const adminCreateUserSchema = z
       .min(8, 'Password must be at least 8 characters')
       .max(72, 'Password must be at most 72 characters'),
     role: z.nativeEnum(RoleName),
-    departmentId: z.string().trim().min(1).nullable().optional(),
+    departmentId: resourceIdSchema.nullable().optional(),
     studentIdNumber: z.string().trim().min(3).max(30).nullable().optional(),
     accountStatus: z.nativeEnum(AccountStatus).optional().default(AccountStatus.ACTIVE),
   })
@@ -33,7 +36,7 @@ export const adminUpdateUserSchema = z
   .object({
     fullName: z.string().trim().min(3).max(100).optional(),
     email: z.string().trim().toLowerCase().email('Valid email address is required').optional(),
-    departmentId: z.string().trim().min(1).nullable().optional(),
+    departmentId: resourceIdSchema.nullable().optional(),
     studentIdNumber: z.string().trim().min(3).max(30).nullable().optional(),
   })
   .strict()
@@ -44,7 +47,7 @@ export const adminUpdateUserSchema = z
 export const adminUpdateRoleSchema = z
   .object({
     role: z.nativeEnum(RoleName),
-    departmentId: z.string().trim().min(1).nullable().optional(),
+    departmentId: resourceIdSchema.nullable().optional(),
   })
   .strict();
 

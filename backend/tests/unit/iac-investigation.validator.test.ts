@@ -76,14 +76,22 @@ describe('createInvestigationReportSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('strips unknown fields such as preparedById', () => {
-    const parsed = createInvestigationReportSchema.parse({
+  it('rejects unknown fields such as preparedById', () => {
+    const result = createInvestigationReportSchema.safeParse({
       summary: 'ok',
       findings: 'ok',
       preparedById: 'attacker-supplied-id',
     });
 
-    expect(parsed).not.toHaveProperty('preparedById');
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toContainEqual(
+        expect.objectContaining({
+          code: 'unrecognized_keys',
+          keys: ['preparedById'],
+        }),
+      );
+    }
   });
 });
 

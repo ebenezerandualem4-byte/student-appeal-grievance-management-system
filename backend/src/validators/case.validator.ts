@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { CaseStatus } from '@prisma/client';
 import { z } from 'zod';
+import { resourceIdParamsSchema, resourceIdSchema } from './common.validator';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
@@ -21,9 +22,7 @@ export const listCasesQuerySchema = z.object({
   status: z.nativeEnum(CaseStatus).optional(),
 });
 
-export const caseIdParamsSchema = z.object({
-  id: z.string().trim().min(1, 'Case id is required'),
-});
+export const caseIdParamsSchema = resourceIdParamsSchema;
 
 export const caseHistoryQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(DEFAULT_PAGE),
@@ -62,8 +61,8 @@ export function validateIdempotencyKey(req: Request, _res: Response, next: NextF
 
 export const createCaseSchema = z
   .object({
-    departmentId: z.string().trim().min(1, 'Department is required'),
-    categoryId: z.string().trim().min(1, 'Category is required'),
+    departmentId: resourceIdSchema,
+    categoryId: resourceIdSchema,
     description: z
       .string()
       .trim()

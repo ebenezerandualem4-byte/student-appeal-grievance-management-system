@@ -1,9 +1,8 @@
 import { DecisionOutcome } from '@prisma/client';
 import { z } from 'zod';
+import { resourceIdParamsSchema } from './common.validator';
 
-export const caseIdParamsSchema = z.object({
-  id: z.string().trim().min(1, 'Invalid case id'),
-});
+export const caseIdParamsSchema = resourceIdParamsSchema;
 
 export const createDecisionSchema = z
   .object({

@@ -80,7 +80,7 @@ export const courtDocumentService = {
       currentStatus: caseRecord.currentStatus,
     });
 
-    const validatedFile = validateUploadedFile(params.file);
+    const validatedFile = await validateUploadedFile(params.file);
 
     const existingCount = await documentModel.countByCaseId(
       params.caseId,
@@ -154,11 +154,8 @@ export const courtDocumentService = {
     } catch (dbError) {
       try {
         await storageService.removeFile(storagePath);
-      } catch (cleanupError) {
-        console.error(
-          'Failed to clean up orphaned Court document storage object:',
-          cleanupError instanceof Error ? cleanupError.message : 'Unknown error',
-        );
+      } catch {
+        console.error('Failed to clean up orphaned Court document storage object');
       }
       throw dbError;
     }

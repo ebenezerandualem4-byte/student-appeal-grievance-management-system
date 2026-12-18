@@ -175,6 +175,20 @@ describe('Court referral routes', () => {
       fileName: 'ruling.pdf',
     });
 
+    routeMocks.findById.mockResolvedValue(activePresidentUser);
+    const extraFieldRes = await request(app)
+      .post(`/api/v1/cases/${caseId}/court-documents`)
+      .set('Cookie', cookieFor(activePresidentUser.id))
+      .field('description', 'not an accepted upload field')
+      .attach('file', Buffer.from('%PDF-1.4\n'), {
+        filename: 'ruling.pdf',
+        contentType: 'application/pdf',
+      });
+
+    expect(extraFieldRes.status).toBe(400);
+    expect(extraFieldRes.body.error.code).toBe('VALIDATION_ERROR');
+    expect(routeMocks.uploadCourtDocument).not.toHaveBeenCalled();
+
     for (const user of [activePresidentUser, activeAdminUser]) {
       routeMocks.findById.mockResolvedValue(user);
       const res = await request(app)

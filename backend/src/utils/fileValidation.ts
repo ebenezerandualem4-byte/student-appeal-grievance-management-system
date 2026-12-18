@@ -1,4 +1,5 @@
 import path from 'path';
+import { fromBuffer } from 'file-type';
 import { ApiError } from './apiError';
 
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -9,40 +10,24 @@ export type AllowedMimeType = 'application/pdf' | 'image/jpeg' | 'image/png';
 interface FileFormatSpec {
   mimeType: AllowedMimeType;
   extensions: readonly string[];
-  matchesSignature: (buffer: Buffer) => boolean;
+  detectedExtension: string;
 }
 
 const FILE_FORMAT_SPECS: readonly FileFormatSpec[] = [
   {
     mimeType: 'application/pdf',
     extensions: ['.pdf'],
-    matchesSignature: (buf) =>
-      buf.length >= 5 &&
-      buf[0] === 0x25 && // %
-      buf[1] === 0x50 && // P
-      buf[2] === 0x44 && // D
-      buf[3] === 0x46 && // F
-      buf[4] === 0x2d, // -
+    detectedExtension: 'pdf',
   },
   {
     mimeType: 'image/jpeg',
     extensions: ['.jpg', '.jpeg'],
-    matchesSignature: (buf) =>
-      buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff,
+    detectedExtension: 'jpg',
   },
   {
     mimeType: 'image/png',
     extensions: ['.png'],
-    matchesSignature: (buf) =>
-      buf.length >= 8 &&
-      buf[0] === 0x89 &&
-      buf[1] === 0x50 &&
-      buf[2] === 0x4e &&
-      buf[3] === 0x47 &&
-      buf[4] === 0x0d &&
-      buf[5] === 0x0a &&
-      buf[6] === 0x1a &&
-      buf[7] === 0x0a,
+    detectedExtension: 'png',
   },
 ];
 
@@ -57,7 +42,7 @@ export interface ValidatedFile {
 }
 
 export function sanitizeFileName(originalName: string): string {
-  const baseName = path.basename(originalName || '').trim();
+  const baseName = path.basename((originalName || '').replace(/\\/g, '/')).trim();
   const sanitized = baseName
     .replace(/[^a-zA-Z0-9._-]/g, '_')
     .replace(/_+/g, '_')
@@ -70,7 +55,7 @@ export function sanitizeFileName(originalName: string): string {
   return sanitized.slice(0, 120);
 }
 
-export function validateUploadedFile(
+export async function validateUploadedFile(
   file:
     | {
         originalname: string;
@@ -79,20 +64,36 @@ export function validateUploadedFile(
         buffer: Buffer;
       }
     | undefined,
-): ValidatedFile {
+): Promise<ValidatedFile> {
   if (!file) {
     throw new ApiError(400, 'FILE_REQUIRED', 'A supporting evidence file is required');
   }
 
-  if (!file.buffer || file.buffer.length === 0 || file.size === 0) {
-    throw new ApiError(400, 'EMPTY_FILE', 'Uploaded file must not be empty');
+  if (
+    typeof file.originalname !== 'string' ||
+    !file.originalname.trim() ||
+    typeof file.mimetype !== 'string' ||
+    !file.mimetype.trim() ||
+    !Number.isSafeInteger(file.size) ||
+    file.size < 0 ||
+    !Buffer.isBuffer(file.buffer)
+  ) {
+    throw new ApiError(400, 'INVALID_FILE_METADATA', 'Uploaded file metadata is invalid.');
   }
 
   if (file.size > MAX_FILE_SIZE_BYTES || file.buffer.length > MAX_FILE_SIZE_BYTES) {
     throw new ApiError(413, 'FILE_TOO_LARGE', 'File size must not exceed 10 MB');
   }
 
-  const ext = path.extname(file.originalname).toLowerCase();
+  if (file.size !== file.buffer.length) {
+    throw new ApiError(400, 'INVALID_FILE_METADATA', 'Uploaded file metadata is invalid.');
+  }
+
+  if (file.buffer.length === 0) {
+    throw new ApiError(400, 'EMPTY_FILE', 'Uploaded file must not be empty');
+  }
+
+  const ext = path.extname(file.originalname.replace(/\\/g, '/')).toLowerCase();
   if (!ALLOWED_EXTENSIONS.has(ext)) {
     throw new ApiError(
       415,
@@ -119,11 +120,33 @@ export function validateUploadedFile(
     );
   }
 
-  if (!formatSpec.matchesSignature(file.buffer)) {
+  let detected: Awaited<ReturnType<typeof fromBuffer>>;
+  try {
+    detected = await fromBuffer(file.buffer);
+  } catch {
     throw new ApiError(
       415,
       'INVALID_FILE_SIGNATURE',
       'File content signature does not match the declared file type',
+    );
+  }
+
+  if (!detected) {
+    throw new ApiError(
+      415,
+      'INVALID_FILE_SIGNATURE',
+      'File content signature does not match the declared file type',
+    );
+  }
+
+  if (
+    detected.mime !== formatSpec.mimeType ||
+    detected.ext !== formatSpec.detectedExtension
+  ) {
+    throw new ApiError(
+      415,
+      'FILE_CONTENT_MISMATCH',
+      'The file content does not match its declared MIME type',
     );
   }
 

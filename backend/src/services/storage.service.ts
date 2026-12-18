@@ -22,19 +22,7 @@ export const storageService = {
       });
 
     if (error) {
-      const storageErr = error as {
-        name?: unknown;
-        message?: unknown;
-        status?: unknown;
-        statusCode?: unknown;
-      };
-      console.error('Supabase storage error:', {
-        operation: 'storage.upload',
-        name: typeof storageErr.name === 'string' ? storageErr.name : undefined,
-        message: typeof storageErr.message === 'string' ? storageErr.message : 'Unknown error',
-        status: storageErr.status,
-        statusCode: storageErr.statusCode,
-      });
+      console.error('Supabase storage upload failed');
       throw new ApiError(502, 'STORAGE_UPLOAD_FAILED', 'Failed to store uploaded document');
     }
   },

@@ -76,7 +76,7 @@ export const authorityReportService = {
       throw new ApiError(400, 'CASE_CLOSED', 'Cannot upload a report to a closed case.');
     }
 
-    const validatedFile = validateUploadedFile(params.file);
+    const validatedFile = await validateUploadedFile(params.file);
 
     const existingCount = await documentModel.countByCaseId(
       params.caseId,
@@ -156,11 +156,8 @@ export const authorityReportService = {
     } catch (error) {
       try {
         await storageService.removeFile(storagePath);
-      } catch (cleanupError) {
-        console.error(
-          'Failed to clean up orphaned storage object:',
-          cleanupError instanceof Error ? cleanupError.message : 'Unknown error',
-        );
+      } catch {
+        console.error('Failed to clean up orphaned storage object');
       }
       throw error;
     }

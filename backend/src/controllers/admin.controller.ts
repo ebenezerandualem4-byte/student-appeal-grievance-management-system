@@ -1,10 +1,15 @@
 import { NextFunction, Request, Response } from 'express';
 import { adminService } from '../services/admin.service';
-import { adminListUsersQuerySchema } from '../validators/admin.validator';
+import {
+  adminIdParamsSchema,
+  adminListUsersQuerySchema,
+} from '../validators/admin.validator';
 
 function getParamId(req: Request): string {
   const id = req.params.id;
-  return Array.isArray(id) ? id[0] ?? '' : id ?? '';
+  return adminIdParamsSchema.parse({
+    id: Array.isArray(id) ? id[0] : id,
+  }).id;
 }
 
 export const adminController = {

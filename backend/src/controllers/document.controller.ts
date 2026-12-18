@@ -1,6 +1,11 @@
 ﻿import { NextFunction, Request, Response } from 'express';
+import { z } from 'zod';
 import { documentService } from '../services/document.service';
 import { ApiError } from '../utils/apiError';
+import { resourceIdSchema } from '../validators/common.validator';
+
+const caseIdSchema = z.object({ caseId: resourceIdSchema }).strict();
+const documentIdSchema = z.object({ docId: resourceIdSchema }).strict();
 
 function getSingleParam(value: string | string[] | undefined): string {
   if (Array.isArray(value)) {
@@ -29,11 +34,9 @@ async function uploadEvidenceForCase(
       throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
     }
 
-    const caseId = getSingleParam(req.params[paramName]);
-
-    if (!caseId) {
-      throw new ApiError(400, 'BAD_REQUEST', 'Case ID is required');
-    }
+    const { caseId } = caseIdSchema.parse({
+      caseId: getSingleParam(req.params[paramName]),
+    });
 
     const createdDocument = await documentService.uploadStudentEvidence({
       caseId,
@@ -62,11 +65,9 @@ async function downloadDocumentForUser(
       throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
     }
 
-    const docId = getSingleParam(req.params.docId);
-
-    if (!docId) {
-      throw new ApiError(400, 'BAD_REQUEST', 'Document ID is required');
-    }
+    const { docId } = documentIdSchema.parse({
+      docId: getSingleParam(req.params.docId),
+    });
 
     const download = await documentService.getSignedDownloadUrl({
       docId,

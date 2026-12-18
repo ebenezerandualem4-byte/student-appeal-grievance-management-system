@@ -52,6 +52,14 @@ describe('Backend Foundation', () => {
     });
   });
 
+  it('Unknown route does not echo query-string credentials in its 404 response', async () => {
+    const res = await request(app).get('/api/v1/nonexistent?access_token=secret-token');
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.message).toBe('Route GET /api/v1/nonexistent not found');
+    expect(JSON.stringify(res.body)).not.toContain('secret-token');
+  });
+
   it('parseEnv throws a clear error when required env vars are missing', async () => {
     const { parseEnv } = await import('../../src/config/env');
     expect(() => parseEnv({})).toThrowError(/Invalid environment configuration/);

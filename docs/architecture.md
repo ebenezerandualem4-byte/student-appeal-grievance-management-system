@@ -86,6 +86,15 @@ The team has **officially approved a decoupled two-service architecture**:
 }
 ```
 
+Validation failures, malformed JSON, and malformed resource identifiers return
+`400` with the field-specific `details` array when available. Authentication and
+authorization failures return `401` and `403`; missing resources return `404`;
+conflicts return `409`. JSON request bodies are limited to 1 MB, and uploaded
+files are limited to 10 MB (`413`). Unsupported or mismatched upload types return
+`415`. Unexpected server errors return a generic `500` response; exception
+messages, stack traces, credentials, and internal paths are not returned to
+clients or written to application error logs.
+
 ### 5.3 Pagination Format (`GET` list endpoints)
 Query parameters: `?page=1&limit=10` (defaults: `page=1`, `limit=10`, max `limit=50`).
 ```json

@@ -23,7 +23,7 @@ describe('storageService.uploadFile diagnostic logging (Unit)', () => {
     vi.clearAllMocks();
   });
 
-  it('logs safe diagnostic metadata and throws 502 STORAGE_UPLOAD_FAILED without leaking secrets or storagePath', async () => {
+  it('logs a generic safe error and throws 502 STORAGE_UPLOAD_FAILED without leaking secrets or storagePath', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const secretPath = 'cases/student-case-123/secret-uuid-evidence.pdf';
     const pdfBuffer = Buffer.from('%PDF-1.4\nsecret-file-body\n');
@@ -53,16 +53,9 @@ describe('storageService.uploadFile diagnostic logging (Unit)', () => {
     } satisfies Partial<ApiError>);
 
     expect(consoleSpy).toHaveBeenCalledTimes(1);
-    const loggedArgs = consoleSpy.mock.calls[0];
-    expect(loggedArgs?.[1]).toEqual({
-      operation: 'storage.upload',
-      name: 'StorageApiError',
-      message: 'new row violates row-level security policy',
-      status: 400,
-      statusCode: '403',
-    });
+    expect(consoleSpy).toHaveBeenCalledWith('Supabase storage upload failed');
 
-    const serializedLog = JSON.stringify(loggedArgs);
+    const serializedLog = JSON.stringify(consoleSpy.mock.calls[0]);
     expect(serializedLog).not.toContain(secretPath);
     expect(serializedLog).not.toContain('secret-file-body');
 
