@@ -9,6 +9,8 @@ export enum NotificationEventType {
   DECISION_RECORDED = 'DECISION_RECORDED',
   CASE_ESCALATED = 'CASE_ESCALATED',
   CASE_CLOSED = 'CASE_CLOSED',
+  CASE_REFERRED_TO_COURT = 'CASE_REFERRED_TO_COURT',
+  COURT_OUTCOME_RECORDED = 'COURT_OUTCOME_RECORDED',
 }
 
 export interface NotificationTemplateParams {
@@ -57,6 +59,16 @@ export function createNotificationTemplate(
       return {
         title: 'Case resolved and closed',
         message: `Your case ${params.caseNumber} has been resolved and closed.`,
+      };
+    case NotificationEventType.CASE_REFERRED_TO_COURT:
+      return {
+        title: 'Case referred to Court',
+        message: `Your case ${params.caseNumber} has been referred to an external Court. View your case details for referral information.`,
+      };
+    case NotificationEventType.COURT_OUTCOME_RECORDED:
+      return {
+        title: 'Court outcome recorded',
+        message: `An external Court outcome has been recorded for your case ${params.caseNumber}.`,
       };
   }
 }

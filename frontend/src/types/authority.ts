@@ -72,7 +72,7 @@ export interface AuthorityCloseResult {
     currentLevel: 'CLOSED';
     closedAt: string;
   };
-  decisionId: string;
+  decisionId: string | null;
 }
 
 export interface AuthorityCaseReviewData {

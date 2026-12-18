@@ -327,6 +327,18 @@ const caseDetailSelect: Prisma.CaseSelect = {
       activityDate: true,
     },
   },
+  courtReferral: {
+    select: {
+      id: true,
+      caseId: true,
+      referredById: true,
+      referralDate: true,
+      referralDetails: true,
+      courtOutcome: true,
+      outcomeDate: true,
+      referredBy: { select: { id: true, fullName: true } },
+    },
+  },
 };
 
 const PRE_DEPARTMENT_STATUSES: readonly CaseStatus[] = [

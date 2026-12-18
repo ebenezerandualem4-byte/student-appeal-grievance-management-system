@@ -32,6 +32,8 @@ const STATUS_OPTIONS: Record<string, Array<{ value: string; label: string }>> = 
     { value: '', label: 'All authority statuses' },
     { value: 'ESCALATED_TO_PRESIDENT', label: 'Escalated to President' },
     { value: 'PRESIDENT_REVIEW', label: 'President review' },
+    { value: 'REFERRED_TO_COURT', label: 'Referred to Court (pending outcome)' },
+    { value: 'COURT_OUTCOME_RECORDED', label: 'Court outcome recorded' },
     { value: 'RESOLVED_CLOSED', label: 'Resolved and closed' },
   ],
 };
@@ -67,8 +69,10 @@ function isActiveAuthorityCase(item: CaseListItem, role: string | undefined) {
   }
   if (role === 'PRESIDENT') {
     return (
-      item.currentLevel === 'PRESIDENT' &&
-      ['ESCALATED_TO_PRESIDENT', 'PRESIDENT_REVIEW'].includes(item.currentStatus)
+      (item.currentLevel === 'PRESIDENT' &&
+        ['ESCALATED_TO_PRESIDENT', 'PRESIDENT_REVIEW'].includes(item.currentStatus)) ||
+      (item.currentLevel === 'COURT' &&
+        ['REFERRED_TO_COURT', 'COURT_OUTCOME_RECORDED'].includes(item.currentStatus))
     );
   }
   return false;
