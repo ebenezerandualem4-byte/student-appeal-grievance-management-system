@@ -84,12 +84,28 @@ export function validateUploadedFile(
     throw new ApiError(400, 'FILE_REQUIRED', 'A supporting evidence file is required');
   }
 
-  if (!file.buffer || file.buffer.length === 0 || file.size === 0) {
-    throw new ApiError(400, 'EMPTY_FILE', 'Uploaded file must not be empty');
+  if (
+    typeof file.originalname !== 'string' ||
+    !file.originalname.trim() ||
+    typeof file.mimetype !== 'string' ||
+    !file.mimetype.trim() ||
+    !Number.isSafeInteger(file.size) ||
+    file.size < 0 ||
+    !Buffer.isBuffer(file.buffer)
+  ) {
+    throw new ApiError(400, 'INVALID_FILE_METADATA', 'Uploaded file metadata is invalid.');
   }
 
   if (file.size > MAX_FILE_SIZE_BYTES || file.buffer.length > MAX_FILE_SIZE_BYTES) {
     throw new ApiError(413, 'FILE_TOO_LARGE', 'File size must not exceed 10 MB');
+  }
+
+  if (file.size !== file.buffer.length) {
+    throw new ApiError(400, 'INVALID_FILE_METADATA', 'Uploaded file metadata is invalid.');
+  }
+
+  if (file.buffer.length === 0) {
+    throw new ApiError(400, 'EMPTY_FILE', 'Uploaded file must not be empty');
   }
 
   const ext = path.extname(file.originalname).toLowerCase();

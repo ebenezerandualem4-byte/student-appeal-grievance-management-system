@@ -35,7 +35,7 @@ export function uploadSingleEvidence(req: Request, res: Response, next: NextFunc
         return;
       }
 
-      next(new ApiError(400, 'UPLOAD_ERROR', err.message));
+      next(new ApiError(400, 'UPLOAD_ERROR', 'The file upload could not be processed.'));
       return;
     }
 
