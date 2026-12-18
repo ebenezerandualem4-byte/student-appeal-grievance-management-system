@@ -162,13 +162,10 @@ function SidebarContent({
           const itemPath = item.href.split('#')[0];
           const isActive =
             pathname === itemPath ||
-            (itemPath !== '/dashboard' &&
-              itemPath !== '/department' &&
-              itemPath !== '/authority' &&
-              itemPath !== '/iac' &&
-              !item.href.includes('#') &&
             (!item.href.includes('#') &&
-              !['/dashboard', '/iac', '/department'].includes(itemPath) &&
+              !['/dashboard', '/iac', '/department', '/authority'].includes(
+                itemPath,
+              ) &&
               pathname.startsWith(itemPath));
 
           return (
