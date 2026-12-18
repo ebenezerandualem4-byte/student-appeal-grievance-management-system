@@ -306,6 +306,9 @@ vi.mock('../../src/config/prisma', () => {
         };
       }),
     },
+    caseHistory: {
+      create: vi.fn(async () => ({})),
+    },
   };
 
   return {
