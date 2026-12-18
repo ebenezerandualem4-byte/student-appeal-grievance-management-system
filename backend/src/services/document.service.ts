@@ -1,14 +1,10 @@
 import { CaseStatus, DocumentType } from '@prisma/client';
-import { fromBuffer } from 'file-type';
-import path from 'path';
 import { prisma } from '../config/prisma';
 import { documentModel } from '../models/document.model';
 import { AuthenticatedUser } from '../types/express';
 import { ApiError } from '../utils/apiError';
 import {
   MAX_CASE_ATTACHMENTS,
-  MAX_FILE_SIZE_BYTES,
-  sanitizeFileName,
   validateUploadedFile,
 } from '../utils/fileValidation';
 import { canDownloadDocumentWithHistory } from './authorization.service';
@@ -18,72 +14,6 @@ const CLOSED_CASE_STATUSES = new Set<CaseStatus>([
   CaseStatus.RESOLVED_CLOSED,
   CaseStatus.COURT_OUTCOME_RECORDED,
 ]);
-
-const EXPECTED_FILE_TYPES = {
-  'application/pdf': { extension: 'pdf', mime: 'application/pdf' },
-  'image/jpeg': { extension: 'jpg', mime: 'image/jpeg' },
-  'image/png': { extension: 'png', mime: 'image/png' },
-} as const;
-
-async function validateEvidenceBinary(file: {
-  originalname: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}): Promise<void> {
-  if (
-    !Buffer.isBuffer(file.buffer) ||
-    file.buffer.length === 0 ||
-    file.size <= 0 ||
-    file.size > MAX_FILE_SIZE_BYTES ||
-    file.buffer.length > MAX_FILE_SIZE_BYTES
-  ) {
-    throw new ApiError(
-      400,
-      'INVALID_FILE_SIZE',
-      'File must be greater than 0 bytes and no larger than 10 MB.',
-    );
-  }
-
-  const expected = EXPECTED_FILE_TYPES[file.mimetype as keyof typeof EXPECTED_FILE_TYPES];
-
-  if (!expected) {
-    throw new ApiError(400, 'UNSUPPORTED_FILE_TYPE', 'Only PDF, JPEG, and PNG files are allowed.');
-  }
-
-  const extension = path.extname(file.originalname.replace(/\\/g, '/')).toLowerCase();
-
-  const allowedExtensions =
-    expected.extension === 'jpg' ? ['.jpg', '.jpeg'] : [`.${expected.extension}`];
-
-  if (!allowedExtensions.includes(extension)) {
-    throw new ApiError(
-      400,
-      'FILE_EXTENSION_MISMATCH',
-      'The file extension does not match its declared MIME type.',
-    );
-  }
-
-  let detected;
-
-  try {
-    detected = await fromBuffer(file.buffer);
-  } catch {
-    throw new ApiError(
-      400,
-      'INVALID_FILE_CONTENT',
-      'The uploaded file content is invalid or incomplete.',
-    );
-  }
-
-  if (!detected || detected.mime !== expected.mime || detected.ext !== expected.extension) {
-    throw new ApiError(
-      400,
-      'FILE_CONTENT_MISMATCH',
-      'The file content does not match its declared MIME type.',
-    );
-  }
-}
 
 export interface UploadedDocumentMetadata {
   id: string;
@@ -135,19 +65,8 @@ export const documentService = {
       throw new ApiError(400, 'CASE_CLOSED', 'Cannot upload evidence to a closed case');
     }
 
-    const validatedFile = validateUploadedFile(params.file);
-
-    if (!params.file) {
-      throw new ApiError(400, 'FILE_REQUIRED', 'A supporting evidence file is required');
-    }
-
-    await validateEvidenceBinary(params.file);
-
-    const sanitizedFileName = sanitizeFileName(params.file.originalname.replace(/\\/g, '/'));
-
-    if (!sanitizedFileName) {
-      throw new ApiError(400, 'INVALID_FILE_NAME', 'The uploaded file must have a valid filename.');
-    }
+    const validatedFile = await validateUploadedFile(params.file);
+    const sanitizedFileName = validatedFile.sanitizedFileName;
 
     const existingCount = await documentModel.countByCaseId(params.caseId, DocumentType.EVIDENCE);
 

@@ -75,7 +75,7 @@ export const authorityReportService = {
       throw new ApiError(400, 'CASE_CLOSED', 'Cannot upload a report to a closed case.');
     }
 
-    const validatedFile = validateUploadedFile(params.file);
+    const validatedFile = await validateUploadedFile(params.file);
 
     const existingCount = await documentModel.countByCaseId(
       params.caseId,

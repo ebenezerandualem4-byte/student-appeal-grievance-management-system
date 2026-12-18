@@ -80,7 +80,7 @@ export const courtDocumentService = {
       currentStatus: caseRecord.currentStatus,
     });
 
-    const validatedFile = validateUploadedFile(params.file);
+    const validatedFile = await validateUploadedFile(params.file);
 
     const existingCount = await documentModel.countByCaseId(
       params.caseId,
