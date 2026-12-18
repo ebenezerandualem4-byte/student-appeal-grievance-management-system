@@ -145,6 +145,8 @@ describe('closeCase', () => {
       statusCode: 409,
       code: 'INVALID_STATE_TRANSITION',
     });
+    expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+    expect(txMock.notification.create).not.toHaveBeenCalled();
   });
 
   describe.each(upperAuthorities)('$label', (fixture) => {

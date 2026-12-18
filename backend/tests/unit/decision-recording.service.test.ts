@@ -319,6 +319,8 @@ describe('recordDecision', () => {
       });
 
       expect(txMock.decision.create).not.toHaveBeenCalled();
+      expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+      expect(txMock.notification.create).not.toHaveBeenCalled();
     });
 
     it(`rejects skipping or moving backward to any other stage`, async () => {
