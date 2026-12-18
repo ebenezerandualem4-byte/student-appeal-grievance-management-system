@@ -26,6 +26,7 @@ import {
 } from '@/lib/cases';
 import { getDepartments } from '@/lib/auth';
 import type { Department } from '@/types/auth';
+import { validateEvidenceFiles } from '@/lib/validators/case';
 import type {
   CaseSubmissionPayload,
   GrievanceCategory,
@@ -35,14 +36,6 @@ import type {
 
 const MIN_DESCRIPTION_LENGTH = 20;
 const MAX_DESCRIPTION_LENGTH = 5000;
-const MAX_EVIDENCE_FILES = 5;
-const MAX_EVIDENCE_SIZE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_FILE_TYPES: Record<string, string> = {
-  pdf: 'application/pdf',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-};
 
 type FormField = keyof CaseSubmissionPayload;
 type FieldErrors = Partial<Record<FormField | 'evidence', string>>;
@@ -76,30 +69,6 @@ function formatFileSize(size: number): string {
     : `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function validateEvidenceFiles(files: File[]): string | null {
-  if (files.length > MAX_EVIDENCE_FILES) {
-    return `Choose no more than ${MAX_EVIDENCE_FILES} evidence files.`;
-  }
-
-  for (const file of files) {
-    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-    const expectedMimeType = ALLOWED_FILE_TYPES[extension];
-
-    if (!expectedMimeType || (file.type && file.type !== expectedMimeType)) {
-      return 'Evidence must be a PDF, JPEG, or PNG file.';
-    }
-
-    if (file.size === 0) {
-      return `${file.name} is empty. Choose a different file.`;
-    }
-
-    if (file.size > MAX_EVIDENCE_SIZE_BYTES) {
-      return `${file.name} is larger than the 10 MB limit.`;
-    }
-  }
-
-  return null;
-}
 
 function getUploadErrorMessage(error: unknown): string {
   if (!(error instanceof ApiClientError)) {
