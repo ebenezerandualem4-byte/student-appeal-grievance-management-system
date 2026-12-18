@@ -1,4 +1,5 @@
 import type { Request, RequestHandler, Response } from 'express';
+import { courtDocumentService } from '../services/court-document.service';
 import { courtReferralService } from '../services/court-referral.service';
 import type { AuthenticatedUser } from '../types/express';
 import { ApiError } from '../utils/apiError';
@@ -61,6 +62,23 @@ export const courtReferralController = {
       success: true,
       message: 'External Court outcome recorded successfully',
       data: result,
+    });
+  }),
+
+  uploadCourtDocument: asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const actor = requireActor(req);
+    const { id } = caseIdParamsSchema.parse(req.params);
+
+    const document = await courtDocumentService.uploadCourtDocument({
+      caseId: id,
+      actor,
+      file: req.file,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Court document uploaded successfully',
+      data: document,
     });
   }),
 };

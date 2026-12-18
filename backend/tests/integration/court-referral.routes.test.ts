@@ -20,6 +20,7 @@ const routeMocks = vi.hoisted(() => ({
   getCourtReferral: vi.fn(),
   referCaseToCourt: vi.fn(),
   recordCourtOutcome: vi.fn(),
+  uploadCourtDocument: vi.fn(),
 }));
 
 vi.mock('../../src/models/user.model', () => ({
@@ -35,6 +36,12 @@ vi.mock('../../src/services/court-referral.service', () => ({
     getCourtReferral: routeMocks.getCourtReferral,
     referCaseToCourt: routeMocks.referCaseToCourt,
     recordCourtOutcome: routeMocks.recordCourtOutcome,
+  },
+}));
+
+vi.mock('../../src/services/court-document.service', () => ({
+  courtDocumentService: {
+    uploadCourtDocument: routeMocks.uploadCourtDocument,
   },
 }));
 
@@ -158,5 +165,41 @@ describe('Court referral routes', () => {
       .get(`/api/v1/cases/${caseId}/court-referral`)
       .set('Cookie', cookieFor(activeAdminUser.id));
     expect(adminRes.status).toBe(403);
+  });
+
+  it('POST /api/v1/cases/:id/court-documents allows President/Admin and rejects other roles', async () => {
+    routeMocks.uploadCourtDocument.mockResolvedValue({
+      id: 'doc-court-1',
+      caseId,
+      documentType: 'COURT_DOCUMENT',
+      fileName: 'ruling.pdf',
+    });
+
+    for (const user of [activePresidentUser, activeAdminUser]) {
+      routeMocks.findById.mockResolvedValue(user);
+      const res = await request(app)
+        .post(`/api/v1/cases/${caseId}/court-documents`)
+        .set('Cookie', cookieFor(user.id))
+        .attach('file', Buffer.from('%PDF-1.4\n'), {
+          filename: 'ruling.pdf',
+          contentType: 'application/pdf',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+    }
+
+    for (const user of [activeStudentUser, activeDepartmentUser, activeCollegeUser]) {
+      routeMocks.findById.mockResolvedValue(user);
+      const denied = await request(app)
+        .post(`/api/v1/cases/${caseId}/court-documents`)
+        .set('Cookie', cookieFor(user.id))
+        .attach('file', Buffer.from('%PDF-1.4\n'), {
+          filename: 'ruling.pdf',
+          contentType: 'application/pdf',
+        });
+
+      expect(denied.status).toBe(403);
+    }
   });
 });

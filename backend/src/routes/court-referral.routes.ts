@@ -5,6 +5,7 @@ import { courtReferralController } from '../controllers/court-referral.controlle
 import { authenticate } from '../middlewares/authenticate';
 import { authorize, authorizePermission } from '../middlewares/authorize';
 import { authorizeCaseAccess } from '../middlewares/scopeGuard';
+import { uploadSingleEvidence } from '../middlewares/upload';
 import { validateBody } from '../middlewares/validate';
 import {
   createCourtReferralSchema,
@@ -37,6 +38,14 @@ router.patch(
   authorizePermission(Permissions.COURT_OUTCOME_RECORD),
   validateBody(recordCourtOutcomeSchema),
   courtReferralController.recordCourtOutcome,
+);
+
+router.post(
+  '/cases/:id/court-documents',
+  authenticate,
+  authorize(RoleName.PRESIDENT, RoleName.SYSTEM_ADMIN),
+  uploadSingleEvidence,
+  courtReferralController.uploadCourtDocument,
 );
 
 export default router;

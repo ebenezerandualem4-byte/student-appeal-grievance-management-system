@@ -91,7 +91,7 @@ components:
 
     DocumentType:
       type: string
-      enum: [EVIDENCE, INVESTIGATION_REPORT, AUTHORITY_REPORT]
+      enum: [EVIDENCE, INVESTIGATION_REPORT, AUTHORITY_REPORT, COURT_DOCUMENT]
 
     ReferenceItem:
       type: object
@@ -2046,6 +2046,61 @@ paths:
                     example: External Court outcome recorded successfully
                   data:
                     $ref: "#/components/schemas/CourtReferralMutationResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /cases/{id}/court-documents:
+    post:
+      summary: Upload an optional Court referral or outcome document (PRESIDENT / SYSTEM_ADMIN)
+      description: >
+        Uploads an optional PDF, JPEG, or PNG Court referral letter or Court outcome/verdict file
+        (max 10 MB) for a case currently at CaseStage.COURT before it is closed. Stored in private
+        Supabase Storage as DocumentType COURT_DOCUMENT so the case-owning student and authorized
+        staff can download it while other students remain blocked.
+      tags: [CourtReferrals, Documents]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Court referral or verdict file (PDF, JPEG, or PNG, max 10 MB)
+      responses:
+        "201":
+          description: Court document uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Court document uploaded successfully
+                  data:
+                    $ref: "#/components/schemas/DocumentItem"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
