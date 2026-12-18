@@ -9,6 +9,10 @@ Student Appeal & Grievance Management System – A Debre Berhan University (Coll
 - **`docs/architecture.md`**: Approved architecture decisions, auth/CORS conventions, and folder structure
 - **`docs/openapi/openapi.yaml`**: OpenAPI 3.1 API specification
 
+## Vercel Deployment Configuration
+
+The frontend proxies API requests through its own origin so browser authentication cookies work when the frontend and backend are deployed as separate Vercel projects. In the frontend Vercel project, set `BACKEND_URL` to the backend origin (for example, `https://student-appeal-grievance-management.vercel.app`, without `/api/v1`) for every deployment environment, then redeploy the frontend. The frontend calls `/api/v1/*`; do not point browser requests directly at the backend deployment.
+
 ---
 
 ## Backend Setup (`backend/`)

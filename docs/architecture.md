@@ -22,20 +22,21 @@ The team has **officially approved a decoupled two-service architecture**:
 | **Frontend Local Port** | `http://localhost:3000` | Next.js dev server (`npm run dev` in `frontend/`). |
 | **Backend Local Port** | `http://localhost:5000` | Express dev server (`npm run dev` in `backend/`). |
 | **Swagger / OpenAPI UI** | `http://localhost:5000/api/docs` | Interactive API docs; raw JSON at `/api/docs.json`. |
-| **CORS Origin** | `CORS_ORIGIN=http://localhost:3000` | Configured in Express with `credentials: true` (production uses the deployed frontend origin). |
+| **Backend URL** | `BACKEND_URL=http://localhost:5000` | Used by the Next.js server-side rewrite to proxy `/api/v1/*` requests to Express. |
+| **CORS Origin** | `CORS_ORIGIN=http://localhost:3000` | Configured in Express with `credentials: true` for direct API access; browser API traffic uses the same-origin frontend proxy. |
 
 ---
 
 ## 3. Authentication & Cookie Transport
 
-* **Transport:** **HTTP-only, `Secure` (in production), `SameSite=Lax` cookies** managed by Express (`cookie-parser`). No tokens are stored in `localStorage` or `sessionStorage`.
+* **Transport:** **HTTP-only, `Secure` (in production), `SameSite=Lax` cookies** managed by Express (`cookie-parser`). No tokens are stored in `localStorage` or `sessionStorage`. The frontend calls `/api/v1/*` on its own origin; a Next.js external rewrite proxies those requests to `BACKEND_URL` so browsers do not have to send authentication cookies cross-site.
 * **Token Lifetimes:**
   * `accessToken` cookie: **15 minutes** (short-lived JWT signed with `JWT_ACCESS_SECRET`).
   * `refreshToken` cookie: **7 days** (signed with `JWT_REFRESH_SECRET`, rotated on `/api/v1/auth/refresh`).
 * **Logout Behavior:** `POST /api/v1/auth/logout` clears both `accessToken` and `refreshToken` cookies (`res.clearCookie(...)` with matching cookie options).
-* **Frontend Credentials:** Every request in `frontend/src/lib/apiClient.ts` MUST include `credentials: 'include'` so the browser sends HTTP-only cookies automatically to Express:
+* **Frontend Credentials:** Every request in `frontend/src/lib/apiClient.ts` MUST include `credentials: 'include'` so the browser sends HTTP-only cookies automatically to the same-origin proxy:
   ```ts
-  fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1${path}`, {
+  fetch(`/api/v1${path}`, {
     ...options,
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...options.headers },

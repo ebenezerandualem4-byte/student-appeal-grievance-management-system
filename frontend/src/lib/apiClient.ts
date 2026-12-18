@@ -4,14 +4,7 @@ import type {
   ApiSuccessResponse,
 } from '@/types/auth';
 
-const RAW_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-
-const NORMALIZED_BASE_URL = RAW_BASE_URL.replace(/\/+$/, '');
-export const API_BASE_URL = NORMALIZED_BASE_URL.endsWith('/api/v1')
-  ? NORMALIZED_BASE_URL.slice(0, -'/api/v1'.length)
-  : NORMALIZED_BASE_URL;
-export const API_V1_URL = `${API_BASE_URL}/api/v1`;
+const API_V1_URL = '/api/v1';
 
 export class ApiClientError extends Error {
   public readonly status: number;
