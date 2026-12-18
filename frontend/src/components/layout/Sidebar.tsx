@@ -1,16 +1,17 @@
+
 'use client';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  BarChart3,
   Building2,
   ChevronDown,
   FilePlus2,
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Tags,
   UserCircle,
   Users,
 } from 'lucide-react';
@@ -38,7 +39,7 @@ function getNavItemsForRole(role: RoleName): NavItem[] {
       { label: 'Admin Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { label: 'User Management', href: '/users', icon: Users },
       { label: 'Departments', href: '/departments', icon: Building2 },
-      { label: 'Reports', href: '/reports', icon: BarChart3 },
+      { label: 'Grievance Categories', href: '/categories', icon: Tags },
     ];
   }
 
@@ -125,7 +126,11 @@ function SidebarContent({
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       {showCollapseButton && (
-        <div className={`hidden p-3 lg:flex ${collapsed ? 'justify-center' : 'justify-end'}`}>
+        <div
+          className={`hidden p-3 lg:flex ${
+            collapsed ? 'justify-center' : 'justify-end'
+          }`}
+        >
           <button
             type="button"
             onClick={onToggleCollapsed}
@@ -138,7 +143,12 @@ function SidebarContent({
         </div>
       )}
 
-      <nav aria-label="Sidebar navigation" className={`flex flex-1 flex-col gap-1 ${collapsed ? 'px-2 py-2' : 'p-4'}`}>
+      <nav
+        aria-label="Sidebar navigation"
+        className={`flex flex-1 flex-col gap-1 ${
+          collapsed ? 'px-2 py-2' : 'p-4'
+        }`}
+      >
         <p
           className={`mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400 ${
             collapsed ? 'sr-only' : ''
@@ -146,14 +156,16 @@ function SidebarContent({
         >
           Workspace
         </p>
+
         {items.map((item) => {
           const Icon = item.icon;
           const itemPath = item.href.split('#')[0];
+
           const isActive =
             pathname === itemPath ||
             (!item.href.includes('#') &&
               !['/dashboard', '/iac', '/department'].includes(itemPath) &&
-              pathname.startsWith(itemPath));
+              pathname.startsWith(`${itemPath}/`));
 
           return (
             <Link
@@ -182,7 +194,11 @@ function SidebarContent({
         })}
       </nav>
 
-      <div className={`relative mt-auto border-t border-slate-200 ${collapsed ? 'p-2' : 'p-3'}`}>
+      <div
+        className={`relative mt-auto border-t border-slate-200 ${
+          collapsed ? 'p-2' : 'p-3'
+        }`}
+      >
         {isProfileMenuOpen && (
           <div
             className={`z-50 rounded-xl border border-slate-200 bg-surface p-2 shadow-xl ${
@@ -232,7 +248,11 @@ function SidebarContent({
             collapsed ? 'justify-center px-2' : 'gap-3 px-2'
           }`}
         >
-          <UserCircle className="h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
+          <UserCircle
+            className="h-5 w-5 shrink-0 text-brand-600"
+            aria-hidden="true"
+          />
+
           {!collapsed && (
             <>
               <span className="min-w-0 flex-1">
@@ -243,6 +263,7 @@ function SidebarContent({
                   Profile &amp; settings
                 </span>
               </span>
+
               <ChevronDown
                 className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
                   isProfileMenuOpen ? 'rotate-180' : ''
@@ -257,9 +278,6 @@ function SidebarContent({
   );
 }
 
-/**
- * Role-aware sidebar with a collapsible desktop layout and mobile drawer.
- */
 export function Sidebar({
   role,
   user,
@@ -302,6 +320,7 @@ export function Sidebar({
             aria-hidden="true"
             onClick={onCloseMobile}
           />
+
           <aside className="relative z-50 flex w-72 max-w-[86vw] flex-col border-r border-slate-200 bg-surface shadow-xl">
             <SidebarContent
               {...contentProps}
