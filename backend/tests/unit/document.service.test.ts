@@ -17,6 +17,7 @@ const mockLockCaseAndCountDocuments = vi.fn();
 const mockCreateDocument = vi.fn();
 const mockFindByIdWithCase = vi.fn();
 const mockTransaction = vi.fn();
+const mockHistoryCreate = vi.fn();
 
 vi.mock('../../src/config/prisma', () => ({
   prisma: {
@@ -61,7 +62,10 @@ describe('documentService (Unit)', () => {
     mockCountByCaseId.mockResolvedValue(0);
     mockUploadFile.mockResolvedValue(undefined);
     mockRemoveFile.mockResolvedValue(undefined);
-    mockTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({}));
+    mockHistoryCreate.mockResolvedValue({});
+    mockTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) =>
+      cb({ caseHistory: { create: mockHistoryCreate } }),
+    );
   });
 
   describe('uploadStudentEvidence', () => {
@@ -102,6 +106,15 @@ describe('documentService (Unit)', () => {
           storagePath: 'cases/case-1/uuid-evidence.pdf',
         }),
       );
+      expect(mockHistoryCreate).toHaveBeenCalledWith({
+        data: {
+          caseId: 'case-1',
+          userId: 'student-1',
+          activityDescription: 'DOCUMENT_UPLOADED: Student uploaded an EVIDENCE document.',
+          previousStatus: CaseStatus.SUBMITTED,
+          newStatus: CaseStatus.SUBMITTED,
+        },
+      });
       expect(result).toEqual(createdDoc);
     });
 
@@ -141,6 +154,28 @@ describe('documentService (Unit)', () => {
           file: validFile,
         }),
       ).rejects.toThrow('DB insert failed');
+
+      expect(mockRemoveFile).toHaveBeenCalledWith('cases/case-1/uuid-evidence.pdf');
+    });
+
+    it('cleans up uploaded storage if audit history creation fails', async () => {
+      const historyError = new Error('Audit history insert failed');
+      mockLockCaseAndCountDocuments.mockResolvedValue({
+        currentStatus: CaseStatus.SUBMITTED,
+        documentCount: 0,
+      });
+      mockCreateDocument.mockResolvedValue({ id: 'doc-1' });
+      mockHistoryCreate.mockRejectedValue(historyError);
+
+      const { documentService } = await import('../../src/services/document.service');
+
+      await expect(
+        documentService.uploadStudentEvidence({
+          caseId: 'case-1',
+          studentId: 'student-1',
+          file: validFile,
+        }),
+      ).rejects.toBe(historyError);
 
       expect(mockRemoveFile).toHaveBeenCalledWith('cases/case-1/uuid-evidence.pdf');
     });
