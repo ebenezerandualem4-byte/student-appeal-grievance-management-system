@@ -52,6 +52,8 @@ Role checks alone are not sufficient. Changing an ID in a URL (`/cases/:id`, `/d
 * **`PRESIDENT`:** Limited to cases at `PRESIDENT` or `COURT` level.
 * **`SYSTEM_ADMIN`:** Can manage users, roles, departments, and aggregate reports, but cannot access confidential case records or evidence files (`403`).
 
+**Report scope:** `SYSTEM_ADMIN` may access system-wide aggregate summary statistics only. Case-level report rows remain subject to `buildCaseScopeWhere()` and are not available to `SYSTEM_ADMIN`.
+
 ---
 
 ## 4. Middleware Usage for Teammates

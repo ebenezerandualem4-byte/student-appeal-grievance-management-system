@@ -2202,6 +2202,9 @@ paths:
   /reports/summary:
     get:
       summary: Get case summary statistics within the user's authorized case scope
+      description: >
+        SYSTEM_ADMIN receives aggregate counts only. Authority roles receive counts
+        constrained by their existing authorized case scope.
       tags: [Reports]
       security: [{ cookieAuth: [] }]
       responses:
@@ -2225,6 +2228,7 @@ paths:
   /reports/cases:
     get:
       summary: List filterable cases within the user's authorized case scope
+      description: SYSTEM_ADMIN cannot access case-level report rows.
       tags: [Reports]
       security: [{ cookieAuth: [] }]
       parameters:

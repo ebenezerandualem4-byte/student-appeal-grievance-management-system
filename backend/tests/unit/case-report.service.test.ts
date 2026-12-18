@@ -85,10 +85,34 @@ describe('caseReportService.getSummary', () => {
     );
   });
 
+  it('allows SYSTEM_ADMIN aggregate summary only, using no case-row selection', async () => {
+    const user = actor(RoleName.SYSTEM_ADMIN);
+    mocks.groupBy.mockResolvedValue([
+      { currentStatus: CaseStatus.SUBMITTED, _count: { _all: 4 } },
+      { currentStatus: CaseStatus.RESOLVED_CLOSED, _count: { _all: 2 } },
+    ]);
+
+    const summary = await caseReportService.getSummary(user);
+
+    expect(summary).toEqual({
+      submittedCases: 4,
+      pendingCases: 0,
+      resolvedCases: 2,
+      escalatedCases: 0,
+      totalCases: 6,
+    });
+    expect(mocks.groupBy).toHaveBeenCalledWith({
+      by: ['currentStatus'],
+      where: {},
+      _count: { _all: true },
+    });
+    expect(mocks.count).not.toHaveBeenCalled();
+    expect(mocks.findMany).not.toHaveBeenCalled();
+  });
+
   it.each([
     actor(RoleName.STUDENT),
     actor(RoleName.INITIAL_APPEAL_COMMITTEE),
-    actor(RoleName.SYSTEM_ADMIN),
   ])('denies roles without authorized report case scope: %s', async (user) => {
     await expect(caseReportService.getSummary(user)).rejects.toMatchObject({
       statusCode: 403,
@@ -176,6 +200,15 @@ describe('caseReportService.listCases', () => {
 
     await expect(
       caseReportService.listCases(user, reportQuery({ departmentId: 'dept-2' })),
+    ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+
+    expect(mocks.count).not.toHaveBeenCalled();
+    expect(mocks.findMany).not.toHaveBeenCalled();
+  });
+
+  it('denies SYSTEM_ADMIN case-level reports without querying confidential case rows', async () => {
+    await expect(
+      caseReportService.listCases(actor(RoleName.SYSTEM_ADMIN), reportQuery()),
     ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
 
     expect(mocks.count).not.toHaveBeenCalled();

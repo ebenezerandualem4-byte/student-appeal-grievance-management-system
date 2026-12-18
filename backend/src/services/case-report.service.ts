@@ -105,7 +105,9 @@ function buildReportWhere(
 export const caseReportService = {
   async getSummary(user: AuthenticatedUser) {
     assertCanViewReports(user);
-    const scopeWhere = buildCaseScopeWhere(user);
+    // The SRS and role matrix grant SYSTEM_ADMIN aggregate reports, not case-row access.
+    const scopeWhere =
+      user.role === RoleName.SYSTEM_ADMIN ? {} : buildCaseScopeWhere(user);
     const groupedCounts = await prisma.case.groupBy({
       by: ['currentStatus'],
       where: scopeWhere,
