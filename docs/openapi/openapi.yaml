@@ -121,6 +121,63 @@ components:
           type: integer
           example: 5
 
+    CaseReportSummary:
+      type: object
+      required: [submittedCases, pendingCases, resolvedCases, escalatedCases, totalCases]
+      properties:
+        submittedCases:
+          type: integer
+        pendingCases:
+          type: integer
+          description: Excludes submitted, resolved/closed, and escalated cases.
+        resolvedCases:
+          type: integer
+        escalatedCases:
+          type: integer
+        totalCases:
+          type: integer
+          description: Distinct total within the authenticated user's case scope.
+
+    CaseReportItem:
+      type: object
+      required:
+        - id
+        - caseNumber
+        - currentStatus
+        - currentLevel
+        - submissionDate
+        - closedAt
+        - department
+        - category
+      properties:
+        id:
+          type: string
+        caseNumber:
+          type: string
+        currentStatus:
+          $ref: "#/components/schemas/CaseStatus"
+        currentLevel:
+          $ref: "#/components/schemas/CaseStage"
+        submissionDate:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+        department:
+          type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+        category:
+          type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+
     ErrorDetail:
       type: object
       properties:
@@ -2144,25 +2201,94 @@ paths:
 
   /reports/summary:
     get:
-      summary: Get case summary counts by status, department, and category (FR-35)
+      summary: Get case summary statistics within the user's authorized case scope
+      description: >
+        SYSTEM_ADMIN receives aggregate counts only. Authority roles receive counts
+        constrained by their existing authorized case scope.
       tags: [Reports]
       security: [{ cookieAuth: [] }]
       responses:
         "200":
-          description: Summary metrics
+          description: Authorized case summary statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: "#/components/schemas/CaseReportSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
-  /reports/export:
+  /reports/cases:
     get:
-      summary: Export case report as JSON or CSV (SYSTEM_ADMIN, FR-35)
+      summary: List filterable cases within the user's authorized case scope
+      description: SYSTEM_ADMIN cannot access case-level report rows.
       tags: [Reports]
       security: [{ cookieAuth: [] }]
       parameters:
         - in: query
-          name: format
+          name: startDate
+          description: Inclusive submission start date in YYYY-MM-DD format
           schema:
             type: string
-            enum: [json, csv]
-            default: csv
+            format: date
+        - in: query
+          name: endDate
+          description: Inclusive submission end date in YYYY-MM-DD format
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: status
+          schema:
+            $ref: "#/components/schemas/CaseStatus"
+        - in: query
+          name: departmentId
+          schema:
+            type: string
+        - in: query
+          name: categoryId
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
       responses:
         "200":
-          description: Exported report data
+          description: Permission-safe paginated case report
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data, meta]
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CaseReportItem"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
