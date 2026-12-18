@@ -61,6 +61,7 @@ enum DocumentType {
   EVIDENCE
   INVESTIGATION_REPORT
   AUTHORITY_REPORT
+  COURT_DOCUMENT
 }
 
 enum DecisionOutcome {

@@ -182,7 +182,7 @@ describe('createReport', () => {
         userId: studentId,
         caseId,
         title: 'Case under investigation',
-        message: `Your case ${caseNumber} (${caseTitle}) is now under investigation by the Initial Appeal Committee.`,
+        message: `Your case ${caseNumber} is now under investigation.`,
       },
     });
   });
@@ -333,8 +333,8 @@ describe('forwardToDepartment', () => {
       data: {
         userId: studentId,
         caseId,
-        title: 'Case forwarded to department',
-        message: `Your case ${caseNumber} (${caseTitle}) has been forwarded to the ${departmentName} for review.`,
+        title: 'Case forwarded',
+        message: `Your case ${caseNumber} has been forwarded to ${departmentName} for review.`,
       },
     });
   });

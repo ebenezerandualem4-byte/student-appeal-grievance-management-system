@@ -1,10 +1,13 @@
 import { CaseStage, CaseStatus, RoleName } from '@prisma/client';
-import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { canReadCase } from './authorization.service';
 import { ApiError } from '../utils/apiError';
 import type { CreateInvestigationReportInput } from '../validators/iac-investigation.validator';
 import { CaseHistoryEventType, recordCaseHistory } from './case-history.service';
+import {
+  notificationService,
+  NotificationEventType,
+} from './notification.service';
 
 export interface AuthActor {
   id: string;
@@ -41,20 +44,6 @@ function assertAssignedToInitialAppealCommittee(currentLevel: CaseStage): void {
       'This case is no longer assigned to the Initial Appeal Committee.',
     );
   }
-}
-
-async function notifyStudent(
-  tx: Prisma.TransactionClient,
-  params: { studentId: string; caseId: string; title: string; message: string },
-): Promise<void> {
-  await tx.notification.create({
-    data: {
-      userId: params.studentId,
-      caseId: params.caseId,
-      title: params.title,
-      message: params.message,
-    },
-  });
 }
 
 export async function createReport(
@@ -113,11 +102,12 @@ export async function createReport(
     }
 
     if (investigationCase.currentStatus === CaseStatus.SUBMITTED) {
-      await notifyStudent(tx, {
+      await notificationService.createCaseEventNotification({
         studentId: investigationCase.studentId,
         caseId,
-        title: 'Case under investigation',
-        message: `Your case ${investigationCase.caseNumber} (${investigationCase.title}) is now under investigation by the Initial Appeal Committee.`,
+        caseNumber: investigationCase.caseNumber,
+        eventType: NotificationEventType.CASE_UNDER_INVESTIGATION,
+        tx,
       });
     }
 
@@ -223,11 +213,13 @@ export async function forwardToDepartment(
       newStatus: CaseStatus.FORWARDED_TO_DEPARTMENT,
     });
 
-    await notifyStudent(tx, {
+    await notificationService.createCaseEventNotification({
       studentId: investigationCase.studentId,
       caseId,
-      title: 'Case forwarded to department',
-      message: `Your case ${investigationCase.caseNumber} (${investigationCase.title}) has been forwarded to the ${departmentName} for review.`,
+      caseNumber: investigationCase.caseNumber,
+      eventType: NotificationEventType.CASE_FORWARDED,
+      departmentName,
+      tx,
     });
 
     return {

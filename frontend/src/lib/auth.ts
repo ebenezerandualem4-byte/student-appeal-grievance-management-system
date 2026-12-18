@@ -36,10 +36,11 @@ export function getDashboardPathForRole(role: RoleName): string {
       return '/iac';
     case 'DEPARTMENT':
       return '/department';
-    case 'STUDENT':
     case 'COLLEGE':
     case 'ACADEMIC_VICE_PRESIDENT':
     case 'PRESIDENT':
+      return '/authority';
+    case 'STUDENT':
     case 'SYSTEM_ADMIN':
     default:
       return '/dashboard';

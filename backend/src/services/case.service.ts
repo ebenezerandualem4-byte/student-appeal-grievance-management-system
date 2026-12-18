@@ -171,7 +171,7 @@ export const caseService = {
           const latest = await caseModel.findLatestCaseNumberByPrefix(tx, prefix);
           const caseNumber = generateNextCaseNumber(latest?.caseNumber, year);
 
-          return caseModel.createWithInitialHistory(tx, {
+          const submittedCase = await caseModel.createWithInitialHistory(tx, {
             caseNumber,
             title: derivedTitle,
             description: normalizedInput.description,
@@ -181,6 +181,15 @@ export const caseService = {
             idempotencyKey,
             idempotencyRequestHash: requestHash,
           });
+
+          await notificationService.createCaseSubmittedNotification({
+            studentId,
+            caseId: submittedCase.id,
+            caseNumber: submittedCase.caseNumber,
+            tx,
+          });
+
+          return submittedCase;
         });
         break;
       } catch (error) {
@@ -233,12 +242,6 @@ export const caseService = {
     if (!createdCase) {
       throw new ApiError(500, 'INTERNAL_SERVER_ERROR', 'Unable to submit case');
     }
-
-    await notificationService.createCaseSubmittedNotification({
-      studentId,
-      caseId: createdCase.id,
-      caseNumber: createdCase.caseNumber,
-    });
 
     return {
       case: createdCase,
@@ -322,6 +325,18 @@ const caseDetailSelect: Prisma.CaseSelect = {
       previousStatus: true,
       newStatus: true,
       activityDate: true,
+    },
+  },
+  courtReferral: {
+    select: {
+      id: true,
+      caseId: true,
+      referredById: true,
+      referralDate: true,
+      referralDetails: true,
+      courtOutcome: true,
+      outcomeDate: true,
+      referredBy: { select: { id: true, fullName: true } },
     },
   },
 };

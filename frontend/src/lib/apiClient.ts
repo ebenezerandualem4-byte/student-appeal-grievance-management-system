@@ -4,14 +4,7 @@ import type {
   ApiSuccessResponse,
 } from '@/types/auth';
 
-const RAW_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-
-const NORMALIZED_BASE_URL = RAW_BASE_URL.replace(/\/+$/, '');
-export const API_BASE_URL = NORMALIZED_BASE_URL.endsWith('/api/v1')
-  ? NORMALIZED_BASE_URL.slice(0, -'/api/v1'.length)
-  : NORMALIZED_BASE_URL;
-export const API_V1_URL = `${API_BASE_URL}/api/v1`;
+const API_V1_URL = '/api/v1';
 
 export class ApiClientError extends Error {
   public readonly status: number;
@@ -42,6 +35,57 @@ export class ApiClientError extends Error {
       }
     }
     return map;
+  }
+}
+
+export function getUserFacingApiError(
+  error: unknown,
+  fallback: string,
+): string {
+  if (!(error instanceof ApiClientError)) {
+    return fallback;
+  }
+
+  if (error.status === 401) {
+    return 'Your session has expired or your sign-in details are invalid. Please sign in again.';
+  }
+  if (error.status === 403) {
+    return 'You are not authorized to perform this action.';
+  }
+  if (error.status === 404) {
+    return 'The requested item could not be found.';
+  }
+  if (error.status === 409) {
+    return 'This request conflicts with an existing record. Review your details and try again.';
+  }
+  if (error.status >= 500) {
+    return 'The service encountered a problem. Please try again later.';
+  }
+
+  switch (error.code) {
+    case 'NETWORK_ERROR':
+      return 'The service could not be reached. Check your connection and try again.';
+    case 'UNAUTHENTICATED':
+    case 'UNAUTHORIZED':
+    case 'INVALID_TOKEN':
+      return 'Your session has expired. Sign in again and retry.';
+    case 'FORBIDDEN':
+      return 'You are not authorized to perform this action.';
+    case 'CASE_NOT_FOUND':
+    case 'DOCUMENT_NOT_FOUND':
+    case 'ROUTE_NOT_FOUND':
+      return 'The requested item could not be found.';
+    case 'DUPLICATE_ACCOUNT':
+    case 'CONFLICT':
+    case 'IDEMPOTENCY_KEY_REUSED':
+    case 'IDEMPOTENCY_CONFLICT':
+      return 'This request conflicts with an existing record. Review your details and try again.';
+    case 'VALIDATION_ERROR':
+      return 'Some information needs review. Please correct it and try again.';
+    case 'INTERNAL_SERVER_ERROR':
+      return 'The service encountered a problem. Please try again later.';
+    default:
+      return fallback;
   }
 }
 

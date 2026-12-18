@@ -27,4 +27,66 @@ export const notificationModel = {
       },
     });
   },
+
+  async listByUser(userId: string, page: number, limit: number) {
+    const [notifications, total] = await prisma.$transaction([
+      prisma.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          caseId: true,
+          title: true,
+          message: true,
+          isRead: true,
+          createdAt: true,
+          case: {
+            select: {
+              id: true,
+              caseNumber: true,
+            },
+          },
+        },
+      }),
+      prisma.notification.count({
+        where: { userId },
+      }),
+    ]);
+
+    return { notifications, total };
+  },
+
+  countUnread(userId: string) {
+    return prisma.notification.count({
+      where: { userId, isRead: false },
+    });
+  },
+
+  async markAsRead(userId: string, notificationId: string) {
+    const updated = await prisma.notification.updateMany({
+      where: {
+        id: notificationId,
+        userId,
+      },
+      data: { isRead: true },
+    });
+
+    if (updated.count !== 1) {
+      return null;
+    }
+
+    return prisma.notification.findUnique({
+      where: { id: notificationId },
+      select: {
+        id: true,
+        caseId: true,
+        title: true,
+        message: true,
+        isRead: true,
+        createdAt: true,
+      },
+    });
+  },
 };

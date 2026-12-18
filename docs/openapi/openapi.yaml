@@ -91,7 +91,7 @@ components:
 
     DocumentType:
       type: string
-      enum: [EVIDENCE, INVESTIGATION_REPORT, AUTHORITY_REPORT]
+      enum: [EVIDENCE, INVESTIGATION_REPORT, AUTHORITY_REPORT, COURT_DOCUMENT]
 
     ReferenceItem:
       type: object
@@ -383,6 +383,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CaseHistoryItem'
+        courtReferral:
+          nullable: true
+          $ref: '#/components/schemas/CourtReferralDetail'
 
     DocumentItem:
       type: object
@@ -583,6 +586,92 @@ components:
               format: date-time
         decisionId:
           type: string
+          nullable: true
+
+    CourtReferralDetail:
+      type: object
+      required:
+        - id
+        - caseId
+        - referredById
+        - referralDate
+        - referralDetails
+      properties:
+        id:
+          type: string
+        caseId:
+          type: string
+        referredById:
+          type: string
+        referralDate:
+          type: string
+          format: date-time
+        referralDetails:
+          type: string
+        courtOutcome:
+          type: string
+          nullable: true
+        outcomeDate:
+          type: string
+          format: date-time
+          nullable: true
+        referredBy:
+          type: object
+          properties:
+            id:
+              type: string
+            fullName:
+              type: string
+
+    CourtReferralItem:
+      allOf:
+        - $ref: '#/components/schemas/CourtReferralDetail'
+        - type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [PENDING, RECORDED]
+
+    CourtReferralRequest:
+      type: object
+      additionalProperties: false
+      required: [referralDetails]
+      properties:
+        referralDetails:
+          type: string
+          minLength: 1
+          maxLength: 5000
+
+    CourtOutcomeRequest:
+      type: object
+      additionalProperties: false
+      required: [courtOutcome]
+      properties:
+        courtOutcome:
+          type: string
+          minLength: 1
+          maxLength: 5000
+
+    CourtReferralMutationResult:
+      type: object
+      required: [case, courtReferral]
+      properties:
+        case:
+          type: object
+          required: [id, caseNumber, currentStatus, currentLevel]
+          properties:
+            id:
+              type: string
+            caseNumber:
+              type: string
+              example: DBU-COC-2026-0001
+            currentStatus:
+              $ref: '#/components/schemas/CaseStatus'
+            currentLevel:
+              $ref: '#/components/schemas/CaseStage'
+        courtReferral:
+          $ref: '#/components/schemas/CourtReferralItem'
 
     CaseHistoryItem:
       type: object
@@ -1787,14 +1876,14 @@ paths:
 
   /cases/{id}/close:
     post:
-      summary: Close a case resolved by the current authority (FR-31, BR-10)
+      summary: Close a resolved case or post-Court outcome case (FR-31, BR-10)
       description: >
         Explicitly closes a case after the current authority (DEPARTMENT, COLLEGE, ACADEMIC VICE
-        PRESIDENT, or PRESIDENT) has recorded a decision with outcome RESOLVED at its own stage.
-        The case must be at that authority's stage in its review status. Sets currentLevel to
-        CLOSED, currentStatus to RESOLVED_CLOSED, and populates closedAt. Appends CaseHistory and
-        notifies the student. Prior decisions and escalation records are preserved.
-        INITIAL_APPEAL_COMMITTEE and other unauthorized roles cannot close cases.
+        PRESIDENT, or PRESIDENT) has recorded a decision with outcome RESOLVED at its own stage,
+        or when PRESIDENT closes a Court-referred case after COURT_OUTCOME_RECORDED.
+        Closing a REFERRED_TO_COURT case before recording a Court outcome is rejected with 409.
+        Sets currentLevel to CLOSED, currentStatus to RESOLVED_CLOSED, and populates closedAt.
+        Appends CaseHistory and notifies the student. Prior decisions, escalations, and Court records are preserved.
       tags: [Decisions]
       security: [{ cookieAuth: [] }]
       parameters:
@@ -1830,38 +1919,153 @@ paths:
           $ref: "#/components/responses/Conflict"
 
   /cases/{id}/court-referral:
-    post:
-      summary: Record referral to external Court (PRESIDENT, FR-26, BR-10)
+    get:
+      summary: Get external Court referral and outcome status for a case (FR-26, FR-27)
       description: >
-        Refers a case to the external Court (Court is an external authority, not an internal user role) and sets currentLevel to CaseStage.COURT.
+        Returns the 1-to-1 CourtReferral record (with status PENDING when courtOutcome is null,
+        or RECORDED once captured), or null when the case has not been referred to Court.
+        Scoped to authorized case viewers (student owner, President, and prior authorities).
       tags: [CourtReferrals]
       security: [{ cookieAuth: [] }]
       parameters:
         - in: path
           name: id
           required: true
+          description: Case id
+          schema: { type: string }
+      responses:
+        "200":
+          description: Court referral details retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Court referral retrieved successfully
+                  data:
+                    nullable: true
+                    $ref: "#/components/schemas/CourtReferralItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      summary: Record referral to external Court (PRESIDENT, FR-26, BR-10)
+      description: >
+        Refers an unresolved President-stage case (ESCALATED_TO_PRESIDENT or PRESIDENT_REVIEW)
+        to the external Court. Court is an external judicial authority with no system login role.
+        Creates a 1-to-1 CourtReferral record (referredById derived from req.user), moves the
+        case to REFERRED_TO_COURT / CaseStage.COURT, appends CaseHistory, and notifies the student.
+        Distinct from internal Decision and CaseEscalation workflows.
+      tags: [CourtReferrals]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          description: Case id
           schema: { type: string }
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [referralDetails]
-              properties:
-                referralDetails:
-                  type: string
+              $ref: "#/components/schemas/CourtReferralRequest"
       responses:
         "201":
           description: Court referral recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Case referred to external Court successfully
+                  data:
+                    $ref: "#/components/schemas/CourtReferralMutationResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /cases/{id}/court-outcome:
     patch:
       summary: Record available external Court outcome (PRESIDENT / SYSTEM_ADMIN, FR-27)
       description: >
-        Records the court outcome and sets currentStatus to COURT_OUTCOME_RECORDED.
-        Does not automatically close the case; the case may remain at CaseStage.COURT until an explicit closure action sets CaseStage.CLOSED and populates closedAt.
+        Records the externally received Court outcome and outcomeDate on an existing CourtReferral
+        while the case is at CaseStage.COURT / REFERRED_TO_COURT. Transitions currentStatus to
+        COURT_OUTCOME_RECORDED, appends CaseHistory, and notifies the student. Does not
+        automatically close the case; PRESIDENT must explicitly close it via /cases/{id}/close.
       tags: [CourtReferrals]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          description: Case id
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourtOutcomeRequest"
+      responses:
+        "200":
+          description: Court outcome recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: External Court outcome recorded successfully
+                  data:
+                    $ref: "#/components/schemas/CourtReferralMutationResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /cases/{id}/court-documents:
+    post:
+      summary: Upload an optional Court referral or outcome document (PRESIDENT / SYSTEM_ADMIN)
+      description: >
+        Uploads an optional PDF, JPEG, or PNG Court referral letter or Court outcome/verdict file
+        (max 10 MB) for a case currently at CaseStage.COURT before it is closed. Stored in private
+        Supabase Storage as DocumentType COURT_DOCUMENT so the case-owning student and authorized
+        staff can download it while other students remain blocked.
+      tags: [CourtReferrals, Documents]
       security: [{ cookieAuth: [] }]
       parameters:
         - in: path
@@ -1871,16 +2075,42 @@ paths:
       requestBody:
         required: true
         content:
-          application/json:
+          multipart/form-data:
             schema:
               type: object
-              required: [courtOutcome]
+              required: [file]
               properties:
-                courtOutcome:
+                file:
                   type: string
+                  format: binary
+                  description: Court referral or verdict file (PDF, JPEG, or PNG, max 10 MB)
       responses:
-        "200":
-          description: Court outcome recorded
+        "201":
+          description: Court document uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Court document uploaded successfully
+                  data:
+                    $ref: "#/components/schemas/DocumentItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /notifications:
     get:

@@ -71,6 +71,44 @@ export interface CaseHistory {
   activityDate: string;
 }
 
+export type CourtReferralStatus = 'PENDING' | 'RECORDED';
+
+export interface CourtReferralRecord {
+  id: string;
+  caseId: string;
+  referredById: string;
+  referralDate: string;
+  referralDetails: string;
+  courtOutcome: string | null;
+  outcomeDate: string | null;
+  referredBy: {
+    id: string;
+    fullName: string;
+  };
+  status?: CourtReferralStatus;
+}
+
+export interface CourtReferralMutationResult {
+  case: {
+    id: string;
+    caseNumber: string;
+    currentStatus: string;
+    currentLevel: string;
+  };
+  courtReferral: CourtReferralRecord;
+}
+
+export interface PostCourtClosureResult {
+  case: {
+    id: string;
+    caseNumber: string;
+    currentStatus: string;
+    currentLevel: string;
+    closedAt: string;
+  };
+  decisionId: string | null;
+}
+
 export interface CaseDetail {
   id: string;
   caseNumber: string;
@@ -90,6 +128,7 @@ export interface CaseDetail {
   investigationReports: unknown[];
   decisions: CaseDecision[];
   histories: CaseHistory[];
+  courtReferral?: CourtReferralRecord | null;
 }
 
 export interface UploadedEvidence {

@@ -10,6 +10,7 @@ import {
   notifyStudent,
 } from './decision-workflow.helpers';
 import { CaseHistoryEventType, recordCaseHistory } from '../case-history.service';
+import { NotificationEventType } from '../notification.service';
 
 export async function recordDecision(
   actor: AuthenticatedUser,
@@ -92,8 +93,9 @@ export async function recordDecision(
     await notifyStudent(tx, {
       studentId: caseRecord.studentId,
       caseId,
-      title: `${config.label} decision recorded`,
-      message: `A decision has been recorded by the ${config.label} for your case ${caseRecord.caseNumber} (${caseRecord.title}).`,
+      caseNumber: caseRecord.caseNumber,
+      eventType: NotificationEventType.DECISION_RECORDED,
+      authorityLabel: config.label,
     });
 
     return decision;

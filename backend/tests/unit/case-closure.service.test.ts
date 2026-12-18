@@ -7,6 +7,7 @@ const { prismaMock, txMock } = vi.hoisted(() => {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
     },
+    courtReferral: { findUnique: vi.fn() },
     caseHistory: { create: vi.fn() },
     notification: { create: vi.fn() },
   };
@@ -23,6 +24,7 @@ vi.mock('../../src/config/prisma', () => ({ prisma: prismaMock }));
 
 import { closeCase } from '../../src/services/decisions/case-closure.service';
 import {
+  adminActor,
   baseCase,
   caseId,
   caseNumber,
@@ -30,6 +32,7 @@ import {
   hierarchyStages,
   nonAuthorityActors,
   otherDepartmentActor,
+  presidentActor,
   studentId,
   upperAuthorities,
 } from '../helpers/decision-fixtures';
@@ -273,6 +276,63 @@ describe('closeCase', () => {
         code: 'INVALID_STATE_TRANSITION',
       });
       expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Court-referred case closure', () => {
+    it('rejects closing a REFERRED_TO_COURT case before a Court outcome is recorded', async () => {
+      txMock.case.findUnique.mockResolvedValue(
+        baseCase({
+          currentLevel: CaseStage.COURT,
+          currentStatus: CaseStatus.REFERRED_TO_COURT,
+        }),
+      );
+
+      await expect(closeCase(presidentActor, caseId)).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'COURT_OUTCOME_REQUIRED',
+      });
+      expect(txMock.case.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('allows President to explicitly close a COURT_OUTCOME_RECORDED case and blocks System Admin', async () => {
+      await expect(closeCase(adminActor, caseId)).rejects.toMatchObject({
+        statusCode: 403,
+        code: 'FORBIDDEN',
+      });
+
+      txMock.case.findUnique.mockResolvedValue(
+        baseCase({
+          currentLevel: CaseStage.COURT,
+          currentStatus: CaseStatus.COURT_OUTCOME_RECORDED,
+        }),
+      );
+      txMock.courtReferral.findUnique.mockResolvedValue({
+        id: 'referral-1',
+        courtOutcome: 'Court upheld appeal.',
+      });
+      txMock.case.updateMany.mockResolvedValue({ count: 1 });
+      txMock.caseHistory.create.mockResolvedValue({});
+      txMock.notification.create.mockResolvedValue({});
+
+      const result = await closeCase(presidentActor, caseId);
+
+      expect(result.decisionId).toBeNull();
+      expect(result.case).toMatchObject({
+        id: caseId,
+        caseNumber,
+        currentStatus: CaseStatus.RESOLVED_CLOSED,
+        currentLevel: CaseStage.CLOSED,
+      });
+      expect(txMock.caseHistory.create).toHaveBeenCalledWith({
+        data: {
+          caseId,
+          userId: presidentActor.id,
+          activityDescription: 'Case closed by the President after external Court outcome.',
+          previousStatus: CaseStatus.COURT_OUTCOME_RECORDED,
+          newStatus: CaseStatus.RESOLVED_CLOSED,
+        },
+      });
     });
   });
 });

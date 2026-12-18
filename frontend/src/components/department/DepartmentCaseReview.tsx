@@ -362,8 +362,8 @@ export function DepartmentCaseReview({
 
       {!isDepartmentCase && (
         <Alert variant="info" title="Decision actions unavailable" className="mb-5">
-          This case is no longer in an active Department stage. Its details and
-          history remain available below.
+          This case is now in a later stage or is closed. It is read-only; its
+          decisions, escalation history, and documents remain available below.
         </Alert>
       )}
 
