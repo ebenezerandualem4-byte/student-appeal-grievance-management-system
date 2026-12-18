@@ -1,10 +1,13 @@
+
 'use client';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
+
 import { DbuLogo } from '@/components/ui/DbuLogo';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useAuth } from '@/hooks/useAuth';
 
 export interface NavbarProps {
@@ -34,7 +37,6 @@ function navActionClass(isActive: boolean): string {
   ].join(' ');
 }
 
-/** Session-aware responsive navbar for the public and authenticated application shell. */
 export function Navbar({
   onToggleMobileMenu,
   isMobileMenuOpen = false,
@@ -46,26 +48,40 @@ export function Navbar({
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 16);
+
     handleScroll();
+
     window.addEventListener('scroll', handleScroll, { passive: true });
+
     return () => {
       window.removeEventListener('scroll', handleScroll);
     };
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 bg-transparent text-on-brand" aria-label="Site header">
+    <header
+      className="sticky top-0 z-30 bg-transparent text-on-brand"
+      aria-label="Site header"
+    >
       <div className={brandClass(isScrolled)}>
         <div className="flex min-w-0 items-center gap-3">
           {showMenuButton && (
             <button
               type="button"
               onClick={onToggleMobileMenu}
-              aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-label={
+                isMobileMenuOpen
+                  ? 'Close navigation menu'
+                  : 'Open navigation menu'
+              }
               aria-expanded={isMobileMenuOpen}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/25 text-on-brand transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:hidden"
             >
-              {isMobileMenuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+              {isMobileMenuOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
             </button>
           )}
 
@@ -77,10 +93,12 @@ export function Navbar({
             <span className="flex h-10 w-12 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 p-1">
               <DbuLogo compact className="h-8 w-10" />
             </span>
+
             <span className="min-w-0">
               <span className="block truncate font-display text-base font-bold leading-tight tracking-tight sm:text-lg">
                 Debre Berhan University
               </span>
+
               <span className="mt-1 hidden truncate text-xs font-medium text-slate-300 sm:block">
                 Student Appeal &amp; Grievance Management System
               </span>
@@ -88,11 +106,22 @@ export function Navbar({
           </Link>
         </div>
 
-        {!isAuthenticated && (
-          <nav aria-label="Authentication navigation" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <Link href="/login" className={navActionClass(pathname === '/login')}>
+        {isAuthenticated ? (
+          <div className="flex shrink-0 items-center">
+            <NotificationBell />
+          </div>
+        ) : (
+          <nav
+            aria-label="Authentication navigation"
+            className="flex shrink-0 items-center gap-1.5 sm:gap-2"
+          >
+            <Link
+              href="/login"
+              className={navActionClass(pathname === '/login')}
+            >
               Sign in
             </Link>
+
             <Link
               href="/register"
               className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-action px-4 text-sm font-semibold text-on-brand shadow-sm transition-colors hover:bg-brand-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
