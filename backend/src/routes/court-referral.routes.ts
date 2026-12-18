@@ -11,6 +11,7 @@ import {
   createCourtReferralSchema,
   recordCourtOutcomeSchema,
 } from '../validators/court-referral.validator';
+import { emptyMultipartFieldsSchema } from '../validators/upload.validator';
 
 const router = Router();
 
@@ -45,6 +46,7 @@ router.post(
   authenticate,
   authorize(RoleName.PRESIDENT, RoleName.SYSTEM_ADMIN),
   uploadSingleEvidence,
+  validateBody(emptyMultipartFieldsSchema),
   courtReferralController.uploadCourtDocument,
 );
 

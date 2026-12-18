@@ -9,6 +9,10 @@ import { authorizeCaseAccess } from '../middlewares/scopeGuard';
 import { uploadSingleEvidence } from '../middlewares/upload';
 import { validateBody } from '../middlewares/validate';
 import { createCaseSchema, validateIdempotencyKey } from '../validators/case.validator';
+import {
+  emptyMultipartFieldsSchema,
+  evidenceUploadFieldsSchema,
+} from '../validators/upload.validator';
 
 const caseRouter = Router();
 
@@ -30,6 +34,7 @@ caseRouter.post(
   authorize(RoleName.STUDENT),
   authorizeCaseAccess('id'),
   uploadSingleEvidence,
+  validateBody(evidenceUploadFieldsSchema),
   documentController.uploadEvidence,
 );
 
@@ -44,6 +49,7 @@ caseRouter.post(
   ),
   authorizeCaseAccess('id'),
   uploadSingleEvidence,
+  validateBody(emptyMultipartFieldsSchema),
   authorityReportController.uploadAuthorityReport,
 );
 

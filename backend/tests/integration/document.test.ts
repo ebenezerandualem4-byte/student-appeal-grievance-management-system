@@ -429,6 +429,21 @@ describe('Evidence Upload & Secure Download (Issue 08 - Phase 4.2)', () => {
     expect(res.body.error.code).toBe('FILE_REQUIRED');
   });
 
+  it('rejects unexpected multipart fields before uploading evidence', async () => {
+    const res = await request(testApp)
+      .post('/api/v1/cases/case-1/documents')
+      .set('Cookie', ['accessToken=student-1-token'])
+      .field('comment', 'unexpected metadata')
+      .attach('file', PDF_BYTES, { filename: 'evidence.pdf', contentType: 'application/pdf' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'comment' })]),
+    );
+    expect(mockStorageUpload).not.toHaveBeenCalled();
+  });
+
   it('returns 415 for invalid/spoofed file', async () => {
     const res = await request(testApp)
       .post('/api/v1/cases/case-1/documents')
