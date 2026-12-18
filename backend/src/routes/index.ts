@@ -10,6 +10,7 @@ import iacInvestigationRouter from './iac-investigation.route';
 import decisionRouter from './decision.routes';
 import courtReferralRouter from './court-referral.routes';
 import notificationRouter from './notification.routes';
+import caseReportRouter from './case-report.routes';
 
 const router = Router();
 
@@ -36,5 +37,6 @@ router.use(iacInvestigationRouter);
 router.use(decisionRouter);
 router.use(courtReferralRouter);
 router.use('/notifications', notificationRouter);
+router.use('/reports', caseReportRouter);
 
 export default router;
