@@ -37,31 +37,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isAuthPage) {
     return (
-      <div className="flex min-h-screen flex-col bg-page">
-        <TopInfoBar />
-        <header className="border-b border-white/10 bg-brand-header text-on-brand">
-          <div className="relative flex min-h-16 w-full items-center gap-4 px-4 py-2 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-              <div className="flex h-10 w-12 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 p-1">
-                <DbuLogo compact className="h-8 w-10" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-display truncate text-lg font-bold leading-tight text-gold-500 sm:text-xl">
-                  Debre Berhan University
-                </p>
-                <p className="mt-1 truncate text-xs font-medium text-on-brand/90 sm:text-sm">
-                  Student Appeal &amp; Grievance Management System
-                </p>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        <main className="relative flex-1 overflow-hidden">
-          <div className="relative">{children}</div>
-        </main>
-
-        <Footer />
+      <div className="min-h-screen bg-[#111827]">
+        <main className="min-h-screen">{children}</main>
       </div>
     );
   }

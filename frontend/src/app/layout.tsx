@@ -7,6 +7,12 @@ export const metadata: Metadata = {
   title: 'DBU SAGMS — Student Appeal & Grievance Management System',
   description:
     'Debre Berhan University College of Computing Student Appeal and Grievance Management System.',
+  icons: {
+    icon: {
+      url: '/images/dbu-logo.png',
+      type: 'image/png',
+    },
+  },
 };
 
 export default function RootLayout({

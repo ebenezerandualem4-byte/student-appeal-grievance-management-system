@@ -3,9 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { UserPlus } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { AuthPageLayout } from '@/components/auth/AuthPageLayout';
 import { FormShell } from '@/components/forms/FormShell';
-import { PageContainer } from '@/components/layout/PageContainer';
 import { Alert, Button, Input, Select } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { ApiClientError } from '@/lib/apiClient';
@@ -166,61 +166,19 @@ export default function RegisterPage() {
   };
 
   return (
-    <PageContainer maxWidth="xl" className="py-8 sm:py-12">
-      <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[1.75rem] border border-slate-200 bg-surface shadow-[0_28px_80px_-40px_rgba(15,23,42,0.6)] lg:grid-cols-[0.82fr_1.18fr]">
-        <aside className="relative hidden overflow-hidden bg-[var(--auth-panel)] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-10">
-          <div
-            className="absolute -right-20 -top-20 h-56 w-56 rounded-full border border-white/10"
-            aria-hidden="true"
-          />
-          <div
-            className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full border border-white/10"
-            aria-hidden="true"
-          />
-
-          <div className="relative">
-            <p className="mb-4 text-xs font-bold uppercase tracking-[0.24em] text-white/75">
-              Student registration
-            </p>
-            <h2 className="max-w-sm font-display text-4xl font-semibold leading-tight text-white">
-              Create your university account
-            </h2>
-            <p className="mt-5 max-w-xs text-sm leading-6 text-white/75">
-              Register once to submit student appeals and keep every update and response in one place.
-            </p>
-
-            <div className="mt-8 grid grid-cols-2 gap-6">
-              <div className="border-t border-white/30 pt-4">
-                <p className="font-display text-xl font-bold text-white">Submit</p>
-                <p className="mt-1 text-xs leading-5 text-white/70">File academic appeals clearly</p>
-              </div>
-              <div className="border-t border-white/30 pt-4">
-                <p className="font-display text-xl font-bold text-white">Track</p>
-                <p className="mt-1 text-xs leading-5 text-white/70">Follow progress and decisions</p>
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        <div className="p-6 sm:p-10">
-        <div className="mb-7 text-center lg:text-left">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-8 ring-brand-50/60 lg:mx-0">
-            <UserPlus className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-[var(--foreground)]">
-            Student Registration
-          </h1>
-        </div>
-
-        <FormShell
-          onSubmit={handleSubmit}
-          serverError={serverError}
-          successMessage={successMessage}
-          onDismissError={() => {
-            setServerError(null);
-          }}
-          onDismissSuccess={() => setSuccessMessage(null)}
-        >
+    <AuthPageLayout
+      title="Create Account"
+      description="Create a student account with your university details to submit and track appeals."
+      contentClassName="max-w-[520px]"
+    >
+      <FormShell
+        onSubmit={handleSubmit}
+        serverError={serverError}
+        successMessage={successMessage}
+        onDismissError={() => setServerError(null)}
+        onDismissSuccess={() => setSuccessMessage(null)}
+        className="gap-4"
+      >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               label="Student ID Number"
@@ -231,6 +189,8 @@ export default function RegisterPage() {
               onChange={handleFieldChange('studentIdNumber')}
               error={fieldErrors.studentIdNumber}
               disabled={isSubmitting}
+              containerClassName="auth-field"
+              className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
             />
 
             <Input
@@ -243,6 +203,8 @@ export default function RegisterPage() {
               onChange={handleFieldChange('fullName')}
               error={fieldErrors.fullName}
               disabled={isSubmitting}
+              containerClassName="auth-field"
+              className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
             />
           </div>
 
@@ -257,6 +219,8 @@ export default function RegisterPage() {
             onChange={handleFieldChange('email')}
             error={fieldErrors.email}
             disabled={isSubmitting}
+            containerClassName="auth-field"
+            className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
           />
 
           {departmentLoadError && (
@@ -301,6 +265,8 @@ export default function RegisterPage() {
             value={values.departmentId}
             onChange={handleFieldChange('departmentId')}
             error={fieldErrors.departmentId}
+            containerClassName="auth-field"
+            className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
             disabled={
               isSubmitting ||
               isLoadingDepartments ||
@@ -322,6 +288,8 @@ export default function RegisterPage() {
               onChange={handleFieldChange('password')}
               error={fieldErrors.password}
               disabled={isSubmitting}
+              containerClassName="auth-field"
+              className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
             />
 
             <Input
@@ -335,6 +303,8 @@ export default function RegisterPage() {
               onChange={handleFieldChange('confirmPassword')}
               error={fieldErrors.confirmPassword}
               disabled={isSubmitting}
+              containerClassName="auth-field"
+              className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
             />
           </div>
 
@@ -345,23 +315,21 @@ export default function RegisterPage() {
             fullWidth
             isLoading={isSubmitting}
             loadingText="Creating account..."
-            className="mt-2"
+            className="auth-submit mt-1 h-[52px] rounded-full text-xs font-bold uppercase tracking-[0.08em] shadow-[0_8px_18px_-8px_rgba(37,99,235,0.8)]"
           >
-            Create Student Account
+            Create Account <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
-        </FormShell>
+      </FormShell>
 
-        <p className="mt-7 border-t border-slate-200/80 pt-5 text-center text-sm text-slate-600">
-          Already registered?{' '}
-          <Link
-            href="/login"
-            className="font-semibold text-brand-600 hover:text-brand-700 hover:underline"
-          >
-            Sign in here
-          </Link>
-        </p>
-        </div>
-      </div>
-    </PageContainer>
+      <p className="mt-7 border-t border-slate-100 pt-5 text-center text-sm text-slate-500">
+        Already have an account?{' '}
+        <Link
+          href="/login"
+          className="font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+        >
+          Sign in
+        </Link>
+      </p>
+    </AuthPageLayout>
   );
 }

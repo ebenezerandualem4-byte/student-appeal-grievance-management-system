@@ -6,10 +6,15 @@ import { useState } from 'react';
 export interface DbuLogoProps {
   className?: string;
   compact?: boolean;
+  priority?: boolean;
 }
 
 /** Shared DBU identity mark. The supplied asset belongs at /public/images/dbu-logo.png. */
-export function DbuLogo({ className = '', compact = false }: DbuLogoProps) {
+export function DbuLogo({
+  className = '',
+  compact = false,
+  priority = !compact,
+}: DbuLogoProps) {
   const [hasError, setHasError] = useState(false);
   const width = compact ? 46 : 88;
   const height = compact ? 32 : 61;
@@ -33,7 +38,7 @@ export function DbuLogo({ className = '', compact = false }: DbuLogoProps) {
       height={height}
       className={`object-contain ${className}`}
       onError={() => setHasError(true)}
-      priority={!compact}
+      priority={priority}
     />
   );
 }
