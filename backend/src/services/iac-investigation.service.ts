@@ -4,6 +4,7 @@ import { prisma } from '../config/prisma';
 import { canReadCase } from './authorization.service';
 import { ApiError } from '../utils/apiError';
 import type { CreateInvestigationReportInput } from '../validators/iac-investigation.validator';
+import { CaseHistoryEventType, recordCaseHistory } from './case-history.service';
 
 export interface AuthActor {
   id: string;
@@ -120,14 +121,26 @@ export async function createReport(
       });
     }
 
-    await tx.caseHistory.create({
-      data: {
+    if (investigationCase.currentStatus === CaseStatus.SUBMITTED) {
+      await recordCaseHistory({
+        tx,
         caseId,
-        userId: actor.id,
-        activityDescription: 'Investigation report created.',
+        actorId: actor.id,
+        eventType: CaseHistoryEventType.INVESTIGATION_CREATED,
+        description: 'Investigation started.',
         previousStatus: investigationCase.currentStatus,
         newStatus: nextStatus,
-      },
+      });
+    }
+
+    await recordCaseHistory({
+      tx,
+      caseId,
+      actorId: actor.id,
+      eventType: CaseHistoryEventType.INVESTIGATION_REPORT_CREATED,
+      description: 'Investigation report created.',
+      previousStatus: nextStatus,
+      newStatus: nextStatus,
     });
 
     return report;
@@ -200,14 +213,14 @@ export async function forwardToDepartment(
       );
     }
 
-    await tx.caseHistory.create({
-      data: {
-        caseId,
-        userId: actor.id,
-        activityDescription: `Case forwarded to the ${departmentName} for review.`,
-        previousStatus: CaseStatus.UNDER_INVESTIGATION,
-        newStatus: CaseStatus.FORWARDED_TO_DEPARTMENT,
-      },
+    await recordCaseHistory({
+      tx,
+      caseId,
+      actorId: actor.id,
+      eventType: CaseHistoryEventType.INVESTIGATION_FORWARDED,
+      description: `Case forwarded to the ${departmentName} for review.`,
+      previousStatus: CaseStatus.UNDER_INVESTIGATION,
+      newStatus: CaseStatus.FORWARDED_TO_DEPARTMENT,
     });
 
     await notifyStudent(tx, {
