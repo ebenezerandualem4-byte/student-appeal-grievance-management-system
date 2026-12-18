@@ -25,6 +25,11 @@ export const caseIdParamsSchema = z.object({
   id: z.string().trim().min(1, 'Case id is required'),
 });
 
+export const caseHistoryQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(DEFAULT_PAGE),
+  limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
+});
+
 export type ListCasesQuery = z.infer<typeof listCasesQuerySchema>;
 
 export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._-]{8,128}$/;

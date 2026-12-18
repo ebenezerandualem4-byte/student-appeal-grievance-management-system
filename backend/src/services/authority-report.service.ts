@@ -6,6 +6,7 @@ import { ApiError } from '../utils/apiError';
 import { MAX_CASE_ATTACHMENTS, validateUploadedFile } from '../utils/fileValidation';
 import { findAuthorityConfig } from './decisions/authority-hierarchy';
 import { storageService } from './storage.service';
+import { CaseHistoryEventType, recordCaseHistory } from './case-history.service';
 
 const CLOSED_CASE_STATUSES = new Set<CaseStatus>([
   CaseStatus.RESOLVED_CLOSED,
@@ -140,14 +141,14 @@ export const authorityReportService = {
           storagePath,
         });
 
-        await tx.caseHistory.create({
-          data: {
-            caseId: params.caseId,
-            userId: params.actor.id,
-            activityDescription: `${config.label} report uploaded (${validatedFile.sanitizedFileName}).`,
-            previousStatus: locked.currentStatus,
-            newStatus: locked.currentStatus,
-          },
+        await recordCaseHistory({
+          tx,
+          caseId: params.caseId,
+          actorId: params.actor.id,
+          eventType: CaseHistoryEventType.DOCUMENT_UPLOADED,
+          description: `${config.label} uploaded an authority report.`,
+          previousStatus: locked.currentStatus,
+          newStatus: locked.currentStatus,
         });
 
         return document;

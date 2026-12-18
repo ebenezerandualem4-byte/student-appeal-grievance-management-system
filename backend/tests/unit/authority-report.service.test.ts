@@ -139,7 +139,7 @@ describe('authorityReportService (Unit)', () => {
       data: {
         caseId: 'case-1',
         userId: 'college-1',
-        activityDescription: 'College report uploaded (college-report.pdf).',
+        activityDescription: 'DOCUMENT_UPLOADED: College uploaded an authority report.',
         previousStatus: CaseStatus.COLLEGE_REVIEW,
         newStatus: CaseStatus.COLLEGE_REVIEW,
       },

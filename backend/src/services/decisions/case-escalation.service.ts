@@ -11,6 +11,7 @@ import {
   getAuthorityConfig,
   notifyStudent,
 } from './decision-workflow.helpers';
+import { CaseHistoryEventType, recordCaseHistory } from '../case-history.service';
 import { NotificationEventType } from '../notification.service';
 
 export interface EscalatedCaseResult {
@@ -98,14 +99,14 @@ export async function escalateCase(
       },
     });
 
-    await tx.caseHistory.create({
-      data: {
-        caseId,
-        userId: actor.id,
-        activityDescription: `Case escalated from the ${config.label} to the ${next.label}.`,
-        previousStatus: config.reviewStatus,
-        newStatus: next.status,
-      },
+    await recordCaseHistory({
+      tx,
+      caseId,
+      actorId: actor.id,
+      eventType: CaseHistoryEventType.CASE_ESCALATED,
+      description: `Case escalated from the ${config.label} to the ${next.label}.`,
+      previousStatus: config.reviewStatus,
+      newStatus: next.status,
     });
 
     await notifyStudent(tx, {

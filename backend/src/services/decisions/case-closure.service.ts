@@ -12,6 +12,7 @@ import {
   notifyStudent,
 } from './decision-workflow.helpers';
 import { NotificationEventType } from '../notification.service';
+import { CaseHistoryEventType, recordCaseHistory } from '../case-history.service';
 
 export interface ClosedCaseResult {
   case: {
@@ -173,14 +174,14 @@ export async function closeCase(
         );
       }
 
-      await tx.caseHistory.create({
-        data: {
-          caseId,
-          userId: actor.id,
-          activityDescription: `Case resolved and closed by the ${config.label}.`,
-          previousStatus: config.reviewStatus,
-          newStatus: CaseStatus.RESOLVED_CLOSED,
-        },
+      await recordCaseHistory({
+        tx,
+        caseId,
+        actorId: actor.id,
+        eventType: CaseHistoryEventType.CASE_CLOSED,
+        description: `Case resolved and closed by the ${config.label}.`,
+        previousStatus: config.reviewStatus,
+        newStatus: CaseStatus.RESOLVED_CLOSED,
       });
 
       await notifyStudent(tx, {

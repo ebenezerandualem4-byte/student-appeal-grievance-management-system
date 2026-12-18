@@ -167,7 +167,7 @@ describe('recordDecision', () => {
       data: {
         caseId,
         userId: departmentActor.id,
-        activityDescription: 'Department decision recorded.',
+        activityDescription: 'DECISION_RECORDED: Department decision recorded.',
         previousStatus: CaseStatus.FORWARDED_TO_DEPARTMENT,
         newStatus: CaseStatus.DEPARTMENT_REVIEW,
       },
@@ -234,7 +234,7 @@ describe('recordDecision', () => {
         data: {
           caseId,
           userId: fixture.actor.id,
-          activityDescription: `${fixture.label} decision recorded.`,
+          activityDescription: `DECISION_RECORDED: ${fixture.label} decision recorded.`,
           previousStatus: fixture.entryStatus,
           newStatus: fixture.reviewStatus,
         },
@@ -296,6 +296,8 @@ describe('recordDecision', () => {
 
         expect(txMock.decision.create).not.toHaveBeenCalled();
         expect(txMock.case.updateMany).not.toHaveBeenCalled();
+        expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+        expect(txMock.notification.create).not.toHaveBeenCalled();
       });
     }
 
@@ -319,6 +321,25 @@ describe('recordDecision', () => {
       });
 
       expect(txMock.decision.create).not.toHaveBeenCalled();
+      expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+      expect(txMock.notification.create).not.toHaveBeenCalled();
+    });
+
+    it('does not create success history when decision persistence fails after review is claimed', async () => {
+      const decisionError = new Error('Decision insert failed');
+      txMock.case.findUnique.mockResolvedValue(baseCase());
+      txMock.case.updateMany.mockResolvedValue({ count: 1 });
+      txMock.decision.create.mockRejectedValue(decisionError);
+
+      await expect(
+        recordDecision(departmentActor, caseId, {
+          outcome: DecisionOutcome.RESOLVED,
+          description: 'Reviewed.',
+        }),
+      ).rejects.toBe(decisionError);
+
+      expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+      expect(txMock.notification.create).not.toHaveBeenCalled();
     });
 
     it(`rejects skipping or moving backward to any other stage`, async () => {

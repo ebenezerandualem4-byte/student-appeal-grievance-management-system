@@ -118,6 +118,20 @@ describe('createReport', () => {
     ).rejects.toMatchObject({ statusCode: 409, code: 'INVALID_STATE_TRANSITION' });
   });
 
+  it('does not create history when investigation report creation fails', async () => {
+    const reportError = new Error('Report insert failed');
+    txMock.case.findUnique.mockResolvedValue(baseCase);
+    txMock.investigationReport.create.mockRejectedValue(reportError);
+
+    await expect(
+      createReport(iacActor, caseId, { summary: 'summary', findings: 'findings' }),
+    ).rejects.toBe(reportError);
+
+    expect(txMock.case.update).not.toHaveBeenCalled();
+    expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+    expect(txMock.notification.create).not.toHaveBeenCalled();
+  });
+
   it('creates the report, moves SUBMITTED to UNDER_INVESTIGATION, logs history and notifies the student', async () => {
     const report = { id: 'report-1' };
     txMock.case.findUnique.mockResolvedValue(baseCase);
@@ -148,8 +162,17 @@ describe('createReport', () => {
       data: {
         caseId,
         userId: iacActor.id,
-        activityDescription: 'Investigation report created.',
+        activityDescription: 'INVESTIGATION_CREATED: Investigation started.',
         previousStatus: CaseStatus.SUBMITTED,
+        newStatus: CaseStatus.UNDER_INVESTIGATION,
+      },
+    });
+    expect(txMock.caseHistory.create).toHaveBeenNthCalledWith(2, {
+      data: {
+        caseId,
+        userId: iacActor.id,
+        activityDescription: 'INVESTIGATION_REPORT_CREATED: Investigation report created.',
+        previousStatus: CaseStatus.UNDER_INVESTIGATION,
         newStatus: CaseStatus.UNDER_INVESTIGATION,
       },
     });
@@ -184,7 +207,7 @@ describe('createReport', () => {
       data: {
         caseId,
         userId: iacActor.id,
-        activityDescription: 'Investigation report created.',
+        activityDescription: 'INVESTIGATION_REPORT_CREATED: Investigation report created.',
         previousStatus: CaseStatus.UNDER_INVESTIGATION,
         newStatus: CaseStatus.UNDER_INVESTIGATION,
       },
@@ -301,7 +324,7 @@ describe('forwardToDepartment', () => {
       data: {
         caseId,
         userId: iacActor.id,
-        activityDescription: `Case forwarded to the ${departmentName} for review.`,
+        activityDescription: `INVESTIGATION_FORWARDED: Case forwarded to the ${departmentName} for review.`,
         previousStatus: CaseStatus.UNDER_INVESTIGATION,
         newStatus: CaseStatus.FORWARDED_TO_DEPARTMENT,
       },

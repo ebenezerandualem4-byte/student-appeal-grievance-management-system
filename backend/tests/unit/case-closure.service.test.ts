@@ -120,7 +120,7 @@ describe('closeCase', () => {
       data: {
         caseId,
         userId: departmentActor.id,
-        activityDescription: 'Case resolved and closed by the Department.',
+        activityDescription: 'CASE_CLOSED: Case resolved and closed by the Department.',
         previousStatus: CaseStatus.DEPARTMENT_REVIEW,
         newStatus: CaseStatus.RESOLVED_CLOSED,
       },
@@ -148,6 +148,8 @@ describe('closeCase', () => {
       statusCode: 409,
       code: 'INVALID_STATE_TRANSITION',
     });
+    expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+    expect(txMock.notification.create).not.toHaveBeenCalled();
   });
 
   describe.each(upperAuthorities)('$label', (fixture) => {
@@ -221,7 +223,7 @@ describe('closeCase', () => {
         data: {
           caseId,
           userId: fixture.actor.id,
-          activityDescription: `Case resolved and closed by the ${fixture.label}.`,
+          activityDescription: `CASE_CLOSED: Case resolved and closed by the ${fixture.label}.`,
           previousStatus: fixture.reviewStatus,
           newStatus: CaseStatus.RESOLVED_CLOSED,
         },

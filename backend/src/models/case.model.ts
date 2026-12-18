@@ -1,5 +1,6 @@
 import { CaseStage, CaseStatus, Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
+import { CaseHistoryEventType, recordCaseHistory } from '../services/case-history.service';
 
 const caseSubmissionSelect = {
   id: true,
@@ -75,14 +76,14 @@ export const caseModel = {
       select: caseSubmissionSelect,
     });
 
-    await tx.caseHistory.create({
-      data: {
-        caseId: createdCase.id,
-        userId: data.studentId,
-        activityDescription: `Case ${createdCase.caseNumber} submitted by student`,
-        previousStatus: null,
-        newStatus: CaseStatus.SUBMITTED,
-      },
+    await recordCaseHistory({
+      tx,
+      caseId: createdCase.id,
+      actorId: data.studentId,
+      eventType: CaseHistoryEventType.CASE_SUBMITTED,
+      description: `Case ${createdCase.caseNumber} submitted by student.`,
+      previousStatus: null,
+      newStatus: CaseStatus.SUBMITTED,
     });
 
     return createdCase;

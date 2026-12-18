@@ -1,7 +1,12 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { caseService, getCaseDetail, listCases } from '../services/case.service';
 import { ApiError } from '../utils/apiError';
-import { caseIdParamsSchema, listCasesQuerySchema } from '../validators/case.validator';
+import {
+  caseHistoryQuerySchema,
+  caseIdParamsSchema,
+  listCasesQuerySchema,
+} from '../validators/case.validator';
+import { listCaseHistory } from '../services/case-history.service';
 
 function asyncHandler(handler: (req: Request, res: Response) => Promise<void>): RequestHandler {
   return (req, res, next) => {
@@ -40,6 +45,21 @@ export const getCaseDetailHandler = asyncHandler(
     res.status(200).json({
       success: true,
       data: detail,
+    });
+  },
+);
+
+export const getCaseHistoryHandler = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const actor = requireActor(req);
+    const { id } = caseIdParamsSchema.parse(req.params);
+    const { page, limit } = caseHistoryQuerySchema.parse(req.query);
+    const result = await listCaseHistory(actor, id, page, limit);
+
+    res.status(200).json({
+      success: true,
+      data: result.events,
+      meta: result.pagination,
     });
   },
 );

@@ -145,7 +145,7 @@ describe('escalateCase', () => {
       data: {
         caseId,
         userId: departmentActor.id,
-        activityDescription: 'Case escalated from the Department to the College.',
+        activityDescription: 'CASE_ESCALATED: Case escalated from the Department to the College.',
         previousStatus: CaseStatus.DEPARTMENT_REVIEW,
         newStatus: CaseStatus.ESCALATED_TO_COLLEGE,
       },
@@ -264,7 +264,7 @@ describe('escalateCase', () => {
         data: {
           caseId,
           userId: fixture.actor.id,
-          activityDescription: `Case escalated from the ${fixture.label} to the ${next.label}.`,
+          activityDescription: `CASE_ESCALATED: Case escalated from the ${fixture.label} to the ${next.label}.`,
           previousStatus: fixture.reviewStatus,
           newStatus: next.status,
         },

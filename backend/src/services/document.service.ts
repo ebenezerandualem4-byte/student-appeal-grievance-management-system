@@ -13,6 +13,7 @@ import {
 } from '../utils/fileValidation';
 import { canDownloadDocumentWithHistory } from './authorization.service';
 import { storageService } from './storage.service';
+import { CaseHistoryEventType, recordCaseHistory } from './case-history.service';
 
 const CLOSED_CASE_STATUSES = new Set<CaseStatus>([
   CaseStatus.RESOLVED_CLOSED,
@@ -191,7 +192,7 @@ export const documentService = {
           );
         }
 
-        return documentModel.create(tx, {
+        const document = await documentModel.create(tx, {
           caseId: params.caseId,
           uploadedById: params.studentId,
           documentType: DocumentType.EVIDENCE,
@@ -200,6 +201,18 @@ export const documentService = {
           fileSizeBytes: validatedFile.fileSizeBytes,
           storagePath,
         });
+
+        await recordCaseHistory({
+          tx,
+          caseId: params.caseId,
+          actorId: params.studentId,
+          eventType: CaseHistoryEventType.DOCUMENT_UPLOADED,
+          description: 'Student uploaded an EVIDENCE document.',
+          previousStatus: locked.currentStatus,
+          newStatus: locked.currentStatus,
+        });
+
+        return document;
       });
     } catch (dbError) {
       try {

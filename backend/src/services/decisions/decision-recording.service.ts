@@ -9,6 +9,7 @@ import {
   getAuthorityConfig,
   notifyStudent,
 } from './decision-workflow.helpers';
+import { CaseHistoryEventType, recordCaseHistory } from '../case-history.service';
 import { NotificationEventType } from '../notification.service';
 
 export async function recordDecision(
@@ -79,14 +80,14 @@ export async function recordDecision(
       },
     });
 
-    await tx.caseHistory.create({
-      data: {
-        caseId,
-        userId: actor.id,
-        activityDescription: `${config.label} decision recorded.`,
-        previousStatus: caseRecord.currentStatus,
-        newStatus: config.reviewStatus,
-      },
+    await recordCaseHistory({
+      tx,
+      caseId,
+      actorId: actor.id,
+      eventType: CaseHistoryEventType.DECISION_RECORDED,
+      description: `${config.label} decision recorded.`,
+      previousStatus: caseRecord.currentStatus,
+      newStatus: config.reviewStatus,
     });
 
     await notifyStudent(tx, {

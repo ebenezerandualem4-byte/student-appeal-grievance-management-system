@@ -4,10 +4,11 @@ import jwt from 'jsonwebtoken';
 import { AccountStatus, CaseStage, CaseStatus, RoleName } from '@prisma/client';
 import type { Express } from 'express';
 
-const { findByIdMock, listCasesMock, getCaseDetailMock } = vi.hoisted(() => ({
+const { findByIdMock, listCasesMock, getCaseDetailMock, listCaseHistoryMock } = vi.hoisted(() => ({
   findByIdMock: vi.fn(),
   listCasesMock: vi.fn(),
   getCaseDetailMock: vi.fn(),
+  listCaseHistoryMock: vi.fn(),
 }));
 
 vi.mock('../../src/models/user.model', () => ({
@@ -17,6 +18,10 @@ vi.mock('../../src/models/user.model', () => ({
 vi.mock('../../src/services/case.service', () => ({
   listCases: listCasesMock,
   getCaseDetail: getCaseDetailMock,
+}));
+
+vi.mock('../../src/services/case-history.service', () => ({
+  listCaseHistory: listCaseHistoryMock,
 }));
 
 import { ApiError } from '../../src/utils/apiError';
@@ -66,6 +71,10 @@ beforeEach(() => {
     meta: { page: 1, limit: 10, totalItems: 0, totalPages: 0 },
   });
   getCaseDetailMock.mockResolvedValue({ id: 'case-1' });
+  listCaseHistoryMock.mockResolvedValue({
+    events: [],
+    pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 },
+  });
 });
 
 describe('GET /api/v1/cases', () => {
@@ -214,5 +223,66 @@ describe('GET /api/v1/cases/:id', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('CASE_NOT_FOUND');
+  });
+});
+
+describe('GET /api/v1/cases/:id/history', () => {
+  it('returns chronological history for an authenticated case reader', async () => {
+    listCaseHistoryMock.mockResolvedValue({
+      events: [{
+        id: 'history-1',
+        caseId: 'case-1',
+        actor: { id: iacUserId, name: 'IAC Member' },
+        eventType: 'CASE_SUBMITTED',
+        activityDescription: 'CASE_SUBMITTED: Case submitted by student.',
+        previousStatus: null,
+        newStatus: CaseStatus.SUBMITTED,
+        activityDate: '2026-12-18T08:00:00.000Z',
+      }],
+      pagination: { page: 1, limit: 10, totalItems: 1, totalPages: 1 },
+    });
+
+    const res = await request(app)
+      .get('/api/v1/cases/case-1/history?page=1&limit=10')
+      .set('Cookie', cookieFor(iacUserId));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data[0]).toMatchObject({
+      eventType: 'CASE_SUBMITTED',
+      actor: { id: iacUserId, name: 'IAC Member' },
+      previousStatus: null,
+      newStatus: CaseStatus.SUBMITTED,
+    });
+    expect(listCaseHistoryMock).toHaveBeenCalledWith(
+      { id: iacUserId, role: RoleName.INITIAL_APPEAL_COMMITTEE, departmentId: null },
+      'case-1',
+      1,
+      10,
+    );
+  });
+
+  it('requires authentication and rejects invalid pagination', async () => {
+    const unauthenticated = await request(app).get('/api/v1/cases/case-1/history');
+    expect(unauthenticated.status).toBe(401);
+    expect(listCaseHistoryMock).not.toHaveBeenCalled();
+
+    const invalid = await request(app)
+      .get('/api/v1/cases/case-1/history?page=0')
+      .set('Cookie', cookieFor(iacUserId));
+    expect(invalid.status).toBe(400);
+    expect(listCaseHistoryMock).not.toHaveBeenCalled();
+  });
+
+  it('does not expose history mutation endpoints to ordinary users', async () => {
+    const patch = await request(app)
+      .patch('/api/v1/cases/case-1/history')
+      .set('Cookie', cookieFor(iacUserId));
+    const remove = await request(app)
+      .delete('/api/v1/cases/case-1/history')
+      .set('Cookie', cookieFor(iacUserId));
+
+    expect(patch.status).toBe(404);
+    expect(remove.status).toBe(404);
+    expect(listCaseHistoryMock).not.toHaveBeenCalled();
   });
 });
