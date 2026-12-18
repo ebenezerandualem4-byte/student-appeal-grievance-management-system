@@ -1,7 +1,8 @@
 'use client';
 
-import { use, useEffect, useState, type FormEvent } from 'react';
+import { use, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   Download,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Alert, Button, Modal, PageLoadingSkeleton } from '@/components/ui';
+import { CourtReferralPanel } from '@/components/court/CourtReferralPanel';
 import { ApiClientError } from '@/lib/apiClient';
 import {
   closeAuthorityCase,
@@ -73,6 +75,7 @@ export function AuthorityCaseReview({
   params: Promise<{ id: string }>;
 }) {
   const { id: caseId } = use(params);
+  const router = useRouter();
   const { user } = useAuth();
   const [caseDetail, setCaseDetail] = useState<CaseDetail | null>(null);
   const [reports, setReports] = useState<AuthorityInvestigationReport[]>([]);
@@ -174,7 +177,10 @@ export function AuthorityCaseReview({
   const currentDecision = caseDetail.decisions.find(
     (decision) => decision.authorityLevel === role,
   );
-  const canRecordDecision = isCurrentAuthority && !currentDecision;
+  const isCourtWorkflowActive =
+    role === 'PRESIDENT' && caseDetail.currentLevel === 'COURT';
+  const canRecordDecision =
+    isCurrentAuthority && !currentDecision && !caseDetail.courtReferral;
   const canClose =
     isCurrentAuthority && currentDecision?.outcome === 'RESOLVED';
   const canEscalate =
@@ -447,7 +453,7 @@ export function AuthorityCaseReview({
         </Alert>
       )}
 
-      {!isCurrentAuthority && (
+      {!isCurrentAuthority && !isCourtWorkflowActive && (
         <Alert variant="info" title="Read-only case view" className="mb-5">
           This case is no longer assigned to {config.authorityLabel}. It may have
           been escalated or closed. Decision and upload actions are disabled;
@@ -533,6 +539,19 @@ export function AuthorityCaseReview({
                     fieldErrors={fieldErrors}
                     isSaving={isSavingDecision}
                     resolvedButtonLabel="Record final resolved decision"
+                    extraAction={
+                      <Button
+                        type="button"
+                        disabled={isSavingDecision}
+                        onClick={() =>
+                          router.push(
+                            `/authority/cases/${caseDetail.id}/court-referral`,
+                          )
+                        }
+                      >
+                        Forward to External Court
+                      </Button>
+                    }
                   />
                 </form>
               ) : (
@@ -565,6 +584,29 @@ export function AuthorityCaseReview({
                 Close case
               </Button>
             </section>
+          )}
+
+          {caseDetail.courtReferral && (
+            <CourtReferralPanel
+              caseId={caseDetail.id}
+              caseNumber={caseDetail.caseNumber}
+              currentStatus={caseDetail.currentStatus}
+              currentLevel={caseDetail.currentLevel}
+              userRole={role}
+              courtReferral={caseDetail.courtReferral}
+              courtDocuments={caseDetail.documents.filter(
+                (doc) => doc.documentType === 'COURT_DOCUMENT',
+              )}
+              hasPresidentDecision={Boolean(currentDecision)}
+              onUpdated={({ title, message }) => {
+                setFeedback({
+                  variant: 'success',
+                  title,
+                  message,
+                });
+                setLoadAttempt((attempt) => attempt + 1);
+              }}
+            />
           )}
 
           {canEscalate && (
@@ -882,6 +924,7 @@ interface DecisionFieldsProps {
   fieldErrors: Record<string, string>;
   isSaving: boolean;
   resolvedButtonLabel: string;
+  extraAction?: ReactNode;
 }
 
 function DecisionFields({
@@ -892,6 +935,7 @@ function DecisionFields({
   fieldErrors,
   isSaving,
   resolvedButtonLabel,
+  extraAction,
 }: DecisionFieldsProps) {
   return (
     <>
@@ -945,7 +989,7 @@ function DecisionFields({
           {recommendation.length}/5000
         </p>
       </div>
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
           isLoading={isSaving}
@@ -953,6 +997,7 @@ function DecisionFields({
         >
           {resolvedButtonLabel}
         </Button>
+        {extraAction}
       </div>
     </>
   );

@@ -43,8 +43,10 @@ function isActiveAuthorityStatus(
   }
   if (role === 'PRESIDENT') {
     return (
-      item.currentLevel === 'PRESIDENT' &&
-      ['ESCALATED_TO_PRESIDENT', 'PRESIDENT_REVIEW'].includes(item.currentStatus)
+      (item.currentLevel === 'PRESIDENT' &&
+        ['ESCALATED_TO_PRESIDENT', 'PRESIDENT_REVIEW'].includes(item.currentStatus)) ||
+      (item.currentLevel === 'COURT' &&
+        ['REFERRED_TO_COURT', 'COURT_OUTCOME_RECORDED'].includes(item.currentStatus))
     );
   }
   return false;
@@ -91,26 +93,44 @@ export function AuthorityDashboard() {
     setError(null);
 
     const statuses = getAuthorityStatuses(user?.role);
+    const isPresident = user?.role === 'PRESIDENT';
     void Promise.all([
       listAuthorityCases(1, 1, statuses.escalated),
       listAuthorityCases(1, 1, statuses.review),
       listAuthorityCases(1, 1, 'RESOLVED_CLOSED'),
+      isPresident
+        ? listAuthorityCases(1, 1, 'REFERRED_TO_COURT')
+        : Promise.resolve(null),
+      isPresident
+        ? listAuthorityCases(1, 1, 'COURT_OUTCOME_RECORDED')
+        : Promise.resolve(null),
     ])
-      .then(([escalatedResult, reviewResult, closed]) => {
-        if (!active) return;
-        const escalatedCount = statuses.escalated
-          ? escalatedResult.meta.totalItems
-          : 0;
-        const reviewCount = statuses.review
-          ? reviewResult.meta.totalItems
-          : 0;
-        setCounts({
-          active: escalatedCount + reviewCount,
-          escalated: escalatedCount,
-          review: reviewCount,
-          closed: closed.meta.totalItems,
-        });
-      })
+      .then(
+        ([
+          escalatedResult,
+          reviewResult,
+          closed,
+          referredToCourt,
+          courtOutcomeRecorded,
+        ]) => {
+          if (!active) return;
+          const escalatedCount = statuses.escalated
+            ? escalatedResult.meta.totalItems
+            : 0;
+          const reviewCount = statuses.review
+            ? reviewResult.meta.totalItems
+            : 0;
+          const courtActiveCount =
+            (referredToCourt?.meta.totalItems ?? 0) +
+            (courtOutcomeRecorded?.meta.totalItems ?? 0);
+          setCounts({
+            active: escalatedCount + reviewCount + courtActiveCount,
+            escalated: escalatedCount,
+            review: reviewCount,
+            closed: closed.meta.totalItems,
+          });
+        },
+      )
       .catch((loadError: unknown) => {
         if (!active) return;
         setError(
