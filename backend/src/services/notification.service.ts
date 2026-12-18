@@ -1,18 +1,15 @@
 import { notificationModel } from '../models/notification.model';
 import type { Prisma } from '@prisma/client';
 
-export const NotificationEventType = {
-  CASE_SUBMITTED: 'CASE_SUBMITTED',
-  CASE_UNDER_INVESTIGATION: 'CASE_UNDER_INVESTIGATION',
-  CASE_FORWARDED: 'CASE_FORWARDED',
-  CASE_STATUS_CHANGED: 'CASE_STATUS_CHANGED',
-  DECISION_RECORDED: 'DECISION_RECORDED',
-  CASE_ESCALATED: 'CASE_ESCALATED',
-  CASE_CLOSED: 'CASE_CLOSED',
-} as const;
-
-export type NotificationEventType =
-  (typeof NotificationEventType)[keyof typeof NotificationEventType];
+export enum NotificationEventType {
+  CASE_SUBMITTED = 'CASE_SUBMITTED',
+  CASE_UNDER_INVESTIGATION = 'CASE_UNDER_INVESTIGATION',
+  CASE_FORWARDED = 'CASE_FORWARDED',
+  CASE_STATUS_CHANGED = 'CASE_STATUS_CHANGED',
+  DECISION_RECORDED = 'DECISION_RECORDED',
+  CASE_ESCALATED = 'CASE_ESCALATED',
+  CASE_CLOSED = 'CASE_CLOSED',
+}
 
 export interface NotificationTemplateParams {
   caseNumber: string;

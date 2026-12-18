@@ -1,4 +1,4 @@
-import type { Request, RequestHandler, Response } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { notificationModel } from '../models/notification.model';
 import { ApiError } from '../utils/apiError';
 import {
