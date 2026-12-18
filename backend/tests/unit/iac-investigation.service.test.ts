@@ -148,8 +148,17 @@ describe('createReport', () => {
       data: {
         caseId,
         userId: iacActor.id,
-        activityDescription: 'Investigation report created.',
+        activityDescription: 'INVESTIGATION_CREATED: Investigation started.',
         previousStatus: CaseStatus.SUBMITTED,
+        newStatus: CaseStatus.UNDER_INVESTIGATION,
+      },
+    });
+    expect(txMock.caseHistory.create).toHaveBeenNthCalledWith(2, {
+      data: {
+        caseId,
+        userId: iacActor.id,
+        activityDescription: 'INVESTIGATION_REPORT_CREATED: Investigation report created.',
+        previousStatus: CaseStatus.UNDER_INVESTIGATION,
         newStatus: CaseStatus.UNDER_INVESTIGATION,
       },
     });
@@ -184,7 +193,7 @@ describe('createReport', () => {
       data: {
         caseId,
         userId: iacActor.id,
-        activityDescription: 'Investigation report created.',
+        activityDescription: 'INVESTIGATION_REPORT_CREATED: Investigation report created.',
         previousStatus: CaseStatus.UNDER_INVESTIGATION,
         newStatus: CaseStatus.UNDER_INVESTIGATION,
       },
@@ -301,7 +310,7 @@ describe('forwardToDepartment', () => {
       data: {
         caseId,
         userId: iacActor.id,
-        activityDescription: `Case forwarded to the ${departmentName} for review.`,
+        activityDescription: `INVESTIGATION_FORWARDED: Case forwarded to the ${departmentName} for review.`,
         previousStatus: CaseStatus.UNDER_INVESTIGATION,
         newStatus: CaseStatus.FORWARDED_TO_DEPARTMENT,
       },

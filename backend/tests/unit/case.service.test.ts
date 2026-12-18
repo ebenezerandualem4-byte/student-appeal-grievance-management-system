@@ -115,7 +115,7 @@ function detailRecord(overrides: Record<string, unknown> = {}) {
     histories: [
       {
         id: 'history-1',
-        activityDescription: 'Case submitted.',
+        activityDescription: 'CASE_SUBMITTED: Case submitted by student.',
         previousStatus: null,
         newStatus: CaseStatus.SUBMITTED,
         activityDate: new Date('2026-12-01T00:00:00.000Z'),

@@ -167,7 +167,7 @@ describe('recordDecision', () => {
       data: {
         caseId,
         userId: departmentActor.id,
-        activityDescription: 'Department decision recorded.',
+        activityDescription: 'DECISION_RECORDED: Department decision recorded.',
         previousStatus: CaseStatus.FORWARDED_TO_DEPARTMENT,
         newStatus: CaseStatus.DEPARTMENT_REVIEW,
       },
@@ -234,7 +234,7 @@ describe('recordDecision', () => {
         data: {
           caseId,
           userId: fixture.actor.id,
-          activityDescription: `${fixture.label} decision recorded.`,
+          activityDescription: `DECISION_RECORDED: ${fixture.label} decision recorded.`,
           previousStatus: fixture.entryStatus,
           newStatus: fixture.reviewStatus,
         },
