@@ -87,6 +87,12 @@ describe('recordCaseHistory', () => {
     expect(deriveCaseHistoryEventType('Case submitted by student')).toBe(
       CaseHistoryEventType.CASE_SUBMITTED,
     );
+    expect(deriveCaseHistoryEventType('Case referred to external Court.')).toBe(
+      CaseHistoryEventType.COURT_REFERRED,
+    );
+    expect(deriveCaseHistoryEventType('External Court outcome recorded.')).toBe(
+      CaseHistoryEventType.COURT_OUTCOME_RECORDED,
+    );
     expect(deriveCaseHistoryEventType('Unrecognized historical activity')).toBe(
       CaseHistoryEventType.CASE_STATUS_CHANGED,
     );
