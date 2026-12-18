@@ -110,10 +110,19 @@ export function errorHandler(
       error: {
         code: 'VALIDATION_ERROR',
         message: 'Invalid request payload',
-        details: err.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
+        details: err.issues.flatMap((issue) => {
+          if (issue.code === 'unrecognized_keys') {
+            return issue.keys.map((key) => ({
+              field: [...issue.path, key].join('.'),
+              message: `Unrecognized field: ${key}`,
+            }));
+          }
+
+          return [{
+            field: issue.path.join('.'),
+            message: issue.message,
+          }];
+        }),
       },
     });
     return;

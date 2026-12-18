@@ -47,6 +47,27 @@ describe('errorHandler', () => {
     });
   });
 
+  it('identifies each unexpected strict-body field in validation details', () => {
+    const parsed = z.object({ email: z.string().email() }).strict().safeParse({
+      email: 'user@example.invalid',
+      secret: 'unexpected',
+    });
+    if (parsed.success) {
+      throw new Error('Expected the unexpected field to fail validation.');
+    }
+
+    const res = handle(parsed.error);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: expect.objectContaining({
+          details: [{ field: 'secret', message: 'Unrecognized field: secret' }],
+        }),
+      }),
+    );
+  });
+
   it.each([
     [401, 'UNAUTHORIZED'],
     [403, 'FORBIDDEN'],
