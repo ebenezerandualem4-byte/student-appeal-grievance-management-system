@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
   historyCount: vi.fn(),
   historyFindMany: vi.fn(),
   historyCreate: vi.fn(),
-  canReadCase: vi.fn(),
+  decisionCount: vi.fn(),
+  escalationCount: vi.fn(),
   transaction: vi.fn(),
 }));
 
@@ -18,12 +19,10 @@ vi.mock('../../src/config/prisma', () => ({
       findMany: mocks.historyFindMany,
       create: mocks.historyCreate,
     },
+    decision: { count: mocks.decisionCount },
+    caseEscalation: { count: mocks.escalationCount },
     $transaction: mocks.transaction,
   },
-}));
-
-vi.mock('../../src/services/authorization.service', () => ({
-  canReadCase: mocks.canReadCase,
 }));
 
 import {
@@ -50,6 +49,8 @@ const caseRecord = {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.transaction.mockImplementation((queries: Promise<unknown>[]) => Promise.all(queries));
+  mocks.decisionCount.mockResolvedValue(0);
+  mocks.escalationCount.mockResolvedValue(0);
 });
 
 describe('recordCaseHistory', () => {
@@ -96,7 +97,6 @@ describe('listCaseHistory', () => {
   it('returns chronological history with only safe actor data and derived event type', async () => {
     const activityDate = new Date('2026-12-18T08:00:00.000Z');
     mocks.findCase.mockResolvedValue(caseRecord);
-    mocks.canReadCase.mockResolvedValue(true);
     mocks.historyCount.mockResolvedValue(1);
     mocks.historyFindMany.mockResolvedValue([{
       id: 'history-1',
@@ -111,7 +111,7 @@ describe('listCaseHistory', () => {
 
     const result = await listCaseHistory(student, 'case-1', 1, 10);
 
-    expect(mocks.canReadCase).toHaveBeenCalledWith(student, caseRecord);
+    expect(mocks.historyFindMany).toHaveBeenCalledOnce();
     expect(mocks.historyFindMany).toHaveBeenCalledWith({
       where: { caseId: 'case-1' },
       orderBy: [{ activityDate: 'asc' }, { id: 'asc' }],
@@ -145,12 +145,30 @@ describe('listCaseHistory', () => {
     });
 
     mocks.findCase.mockResolvedValue(caseRecord);
-    mocks.canReadCase.mockResolvedValue(false);
+    const otherStudentsCase = { ...caseRecord, studentId: 'student-2' };
+    mocks.findCase.mockResolvedValue(otherStudentsCase);
 
     await expect(listCaseHistory(student, 'case-1', 1, 10)).rejects.toMatchObject({
       statusCode: 403,
       code: 'FORBIDDEN',
     });
     expect(mocks.historyFindMany).not.toHaveBeenCalled();
+  });
+
+  it('denies SYSTEM_ADMIN consistently with the existing case-read policy', async () => {
+    const admin = {
+      id: 'admin-1',
+      role: RoleName.SYSTEM_ADMIN,
+      departmentId: null,
+    };
+    mocks.findCase.mockResolvedValue(caseRecord);
+
+    await expect(listCaseHistory(admin, 'case-1', 1, 10)).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+    expect(mocks.historyFindMany).not.toHaveBeenCalled();
+    expect(mocks.decisionCount).not.toHaveBeenCalled();
+    expect(mocks.escalationCount).not.toHaveBeenCalled();
   });
 });
