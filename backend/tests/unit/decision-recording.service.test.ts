@@ -296,6 +296,8 @@ describe('recordDecision', () => {
 
         expect(txMock.decision.create).not.toHaveBeenCalled();
         expect(txMock.case.updateMany).not.toHaveBeenCalled();
+        expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+        expect(txMock.notification.create).not.toHaveBeenCalled();
       });
     }
 
@@ -319,6 +321,23 @@ describe('recordDecision', () => {
       });
 
       expect(txMock.decision.create).not.toHaveBeenCalled();
+      expect(txMock.caseHistory.create).not.toHaveBeenCalled();
+      expect(txMock.notification.create).not.toHaveBeenCalled();
+    });
+
+    it('does not create success history when decision persistence fails after review is claimed', async () => {
+      const decisionError = new Error('Decision insert failed');
+      txMock.case.findUnique.mockResolvedValue(baseCase());
+      txMock.case.updateMany.mockResolvedValue({ count: 1 });
+      txMock.decision.create.mockRejectedValue(decisionError);
+
+      await expect(
+        recordDecision(departmentActor, caseId, {
+          outcome: DecisionOutcome.RESOLVED,
+          description: 'Reviewed.',
+        }),
+      ).rejects.toBe(decisionError);
+
       expect(txMock.caseHistory.create).not.toHaveBeenCalled();
       expect(txMock.notification.create).not.toHaveBeenCalled();
     });
