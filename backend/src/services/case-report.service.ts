@@ -13,6 +13,7 @@ const ESCALATED_STATUSES: readonly CaseStatus[] = [
   CaseStatus.ESCALATED_TO_PRESIDENT,
 ];
 
+// Escalated cases are a separate bucket so summary categories never overlap.
 const PENDING_STATUSES: readonly CaseStatus[] = [
   CaseStatus.UNDER_INVESTIGATION,
   CaseStatus.FORWARDED_TO_DEPARTMENT,
