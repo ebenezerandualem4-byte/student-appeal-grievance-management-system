@@ -26,7 +26,7 @@ const {
   mockBuildStoragePath,
   mockTransaction,
 } = vi.hoisted(() => ({
-  mockUsers: new Map<string, any>(),
+  mockUsers: new Map<string, Record<string, unknown>>(),
   mockTokens: new Map<string, string>(),
   mockCaseFindUnique: vi.fn(),
   mockUserFindUnique: vi.fn(),
@@ -163,7 +163,7 @@ const stageFixtures = {
 };
 
 let testApp: Express;
-let mockCase: Record<string, any>;
+let mockCase: Record<string, string>;
 
 function uploadPdf(token: string, caseId = 'case-1') {
   return request(testApp)
