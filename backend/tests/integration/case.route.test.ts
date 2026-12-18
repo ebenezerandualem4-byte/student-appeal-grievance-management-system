@@ -272,4 +272,17 @@ describe('GET /api/v1/cases/:id/history', () => {
     expect(invalid.status).toBe(400);
     expect(listCaseHistoryMock).not.toHaveBeenCalled();
   });
+
+  it('does not expose history mutation endpoints to ordinary users', async () => {
+    const patch = await request(app)
+      .patch('/api/v1/cases/case-1/history')
+      .set('Cookie', cookieFor(iacUserId));
+    const remove = await request(app)
+      .delete('/api/v1/cases/case-1/history')
+      .set('Cookie', cookieFor(iacUserId));
+
+    expect(patch.status).toBe(404);
+    expect(remove.status).toBe(404);
+    expect(listCaseHistoryMock).not.toHaveBeenCalled();
+  });
 });
