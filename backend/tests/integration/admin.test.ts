@@ -241,6 +241,18 @@ describe('Admin Management (FR-32, FR-33, FR-34)', () => {
     expect(unauth.status).toBe(401);
   });
 
+  it('rejects malformed admin resource IDs before calling the service', async () => {
+    const res = await request(app)
+      .get('/api/v1/admin/users/bad%20id')
+      .set('Cookie', [cookieFor('admin-1', RoleName.SYSTEM_ADMIN)]);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'id' })]),
+    );
+  });
+
   it('allows SYSTEM_ADMIN to list, provision, update, assign role, and update status of users', async () => {
     const adminCookie = cookieFor('admin-1', RoleName.SYSTEM_ADMIN);
 

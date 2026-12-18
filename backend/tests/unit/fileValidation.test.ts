@@ -74,6 +74,38 @@ describe('fileValidation utility (Unit)', () => {
     }
   });
 
+  it('rejects missing or inconsistent file metadata before content validation', () => {
+    try {
+      validateUploadedFile({
+        originalname: 'evidence.pdf',
+        mimetype: 'application/pdf',
+        size: PDF_BYTES.length + 1,
+        buffer: PDF_BYTES,
+      });
+      expect.unreachable('Should have thrown INVALID_FILE_METADATA');
+    } catch (err) {
+      expect(err).toMatchObject({
+        statusCode: 400,
+        code: 'INVALID_FILE_METADATA',
+      });
+    }
+
+    try {
+      validateUploadedFile({
+        originalname: '   ',
+        mimetype: 'application/pdf',
+        size: PDF_BYTES.length,
+        buffer: PDF_BYTES,
+      });
+      expect.unreachable('Should have thrown INVALID_FILE_METADATA');
+    } catch (err) {
+      expect(err).toMatchObject({
+        statusCode: 400,
+        code: 'INVALID_FILE_METADATA',
+      });
+    }
+  });
+
   it('rejects unsupported extensions and unsupported MIME types', () => {
     try {
       validateUploadedFile({

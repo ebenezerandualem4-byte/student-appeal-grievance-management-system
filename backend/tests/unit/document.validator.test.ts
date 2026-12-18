@@ -96,7 +96,8 @@ describe('Document Validator', () => {
     await expect(
       validateDocumentFile(file),
     ).rejects.toMatchObject({
-      code: 'INVALID_FILE_SIZE',
+      statusCode: 413,
+      code: 'FILE_TOO_LARGE',
     });
   });
 
@@ -109,7 +110,18 @@ describe('Document Validator', () => {
     await expect(
       validateDocumentFile(file),
     ).rejects.toMatchObject({
-      code: 'INVALID_FILE_SIZE',
+      statusCode: 400,
+      code: 'EMPTY_FILE',
+    });
+  });
+
+  it('rejects inconsistent uploaded-file metadata', async () => {
+    const file = createFile(Buffer.from('%PDF-1.7\n'), 'application/pdf');
+    file.size += 1;
+
+    await expect(validateDocumentFile(file)).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'INVALID_FILE_METADATA',
     });
   });
 
