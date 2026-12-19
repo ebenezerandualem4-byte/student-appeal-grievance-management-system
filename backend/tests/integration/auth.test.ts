@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { AccountStatus, RoleName } from '@prisma/client';
+import jwt from 'jsonwebtoken';
 
 // In-memory mock store for Prisma User / Role / Department
 interface MockUserRecord {
@@ -115,6 +116,18 @@ beforeAll(async () => {
 beforeEach(() => {
   mockUsers.length = 0;
 });
+
+function expectAuthCookiesCleared(cookies: string[]): void {
+  expect(cookies).toHaveLength(2);
+  for (const name of ['accessToken', 'refreshToken']) {
+    const cookie = cookies.find((value) => value.startsWith(`${name}=;`));
+    expect(cookie).toBeDefined();
+    expect(cookie).toContain('Path=/');
+    expect(cookie).toContain('Expires=');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Lax');
+  }
+}
 
 describe('Auth & Registration (Issue 04)', () => {
   const validStudent = {
@@ -251,18 +264,30 @@ describe('Auth & Registration (Issue 04)', () => {
     const logoutRes = await request(app).post('/api/v1/auth/logout').set('Cookie', cookies);
     expect(logoutRes.status).toBe(200);
     const cleared = logoutRes.headers['set-cookie'] as unknown as string[];
-    expect(cleared.some((c) => c.startsWith('accessToken=;'))).toBe(true);
-    expect(cleared.some((c) => c.startsWith('refreshToken=;'))).toBe(true);
+    expectAuthCookiesCleared(cleared);
   });
 
   it('rejects missing, invalid, or expired tokens on protected routes and enforces RBAC', async () => {
     const noToken = await request(app).get('/api/v1/auth/me');
     expect(noToken.status).toBe(401);
+    expect(noToken.body.error.code).toBe('UNAUTHORIZED');
 
     const badToken = await request(app)
       .get('/api/v1/auth/me')
       .set('Cookie', ['accessToken=invalid.jwt.token']);
     expect(badToken.status).toBe(401);
+    expect(badToken.body.error.code).toBe('INVALID_TOKEN');
+
+    const expiredToken = jwt.sign(
+      { sub: 'user-1', role: RoleName.STUDENT, type: 'access' },
+      process.env.JWT_ACCESS_SECRET!,
+      { expiresIn: -1 },
+    );
+    const expired = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', [`accessToken=${expiredToken}`]);
+    expect(expired.status).toBe(401);
+    expect(expired.body.error.code).toBe('INVALID_TOKEN');
 
     const regRes = await request(app).post('/api/v1/auth/register').send(validStudent);
     const cookies = regRes.headers['set-cookie'] as unknown as string[];
@@ -283,5 +308,55 @@ describe('Auth & Registration (Issue 04)', () => {
     const forbidden = await request(rbacApp).get('/admin-only').set('Cookie', cookies);
     expect(forbidden.status).toBe(403);
     expect(forbidden.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('rejects an expired refresh token without issuing replacement session cookies', async () => {
+    const expiredRefreshToken = jwt.sign(
+      { sub: 'user-1', type: 'refresh' },
+      process.env.JWT_REFRESH_SECRET!,
+      { expiresIn: -1 },
+    );
+
+    const response = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', [`refreshToken=${expiredRefreshToken}`]);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('INVALID_TOKEN');
+    expectAuthCookiesCleared(response.headers['set-cookie'] as unknown as string[]);
+  });
+
+  it('rejects an invalid refresh token without issuing replacement session cookies', async () => {
+    const response = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', ['refreshToken=invalid.jwt.token']);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('INVALID_TOKEN');
+    expectAuthCookiesCleared(response.headers['set-cookie'] as unknown as string[]);
+  });
+
+  it('rejects a missing refresh token and clears authentication cookies', async () => {
+    const response = await request(app).post('/api/v1/auth/refresh');
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
+    expectAuthCookiesCleared(response.headers['set-cookie'] as unknown as string[]);
+  });
+
+  it('clears authentication cookies and succeeds on logout with missing or invalid refresh credentials', async () => {
+    const missingCredentials = await request(app).post('/api/v1/auth/logout');
+    expect(missingCredentials.status).toBe(200);
+    expectAuthCookiesCleared(
+      missingCredentials.headers['set-cookie'] as unknown as string[],
+    );
+
+    const invalidCredentials = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Cookie', ['refreshToken=invalid.jwt.token']);
+    expect(invalidCredentials.status).toBe(200);
+    expectAuthCookiesCleared(
+      invalidCredentials.headers['set-cookie'] as unknown as string[],
+    );
   });
 });
