@@ -224,6 +224,19 @@ describe('GET /api/v1/cases/:id', () => {
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('CASE_NOT_FOUND');
   });
+
+  it('rejects malformed tracking IDs before calling the detail service', async () => {
+    const res = await request(app)
+      .get('/api/v1/cases/bad%20id')
+      .set('Cookie', cookieFor(iacUserId));
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'id' })]),
+    );
+    expect(getCaseDetailMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('GET /api/v1/cases/:id/history', () => {
@@ -253,6 +266,12 @@ describe('GET /api/v1/cases/:id/history', () => {
       previousStatus: null,
       newStatus: CaseStatus.SUBMITTED,
     });
+    expect(res.body.meta).toEqual({
+      page: 1,
+      limit: 10,
+      totalItems: 1,
+      totalPages: 1,
+    });
     expect(listCaseHistoryMock).toHaveBeenCalledWith(
       { id: iacUserId, role: RoleName.INITIAL_APPEAL_COMMITTEE, departmentId: null },
       'case-1',
@@ -271,6 +290,108 @@ describe('GET /api/v1/cases/:id/history', () => {
       .set('Cookie', cookieFor(iacUserId));
     expect(invalid.status).toBe(400);
     expect(listCaseHistoryMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed history IDs before calling the history service', async () => {
+    const res = await request(app)
+      .get('/api/v1/cases/bad%20id/history')
+      .set('Cookie', cookieFor(iacUserId));
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'id' })]),
+    );
+    expect(listCaseHistoryMock).not.toHaveBeenCalled();
+  });
+
+  it('returns CASE_NOT_FOUND when the history service cannot find the tracked case', async () => {
+    listCaseHistoryMock.mockRejectedValue(
+      new ApiError(404, 'CASE_NOT_FOUND', 'Case not found.'),
+    );
+
+    const res = await request(app)
+      .get('/api/v1/cases/missing-case/history')
+      .set('Cookie', cookieFor(iacUserId));
+
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({
+      success: false,
+      error: { code: 'CASE_NOT_FOUND', message: 'Case not found.' },
+    });
+  });
+
+  it('forwards student ownership denials for both case detail and history routes', async () => {
+    const student = {
+      id: 'student-reader',
+      accountStatus: AccountStatus.ACTIVE,
+      departmentId: null,
+      role: { name: RoleName.STUDENT },
+    };
+    const studentCookie = cookieFor(student.id, RoleName.STUDENT);
+    findByIdMock.mockResolvedValue(student);
+    getCaseDetailMock.mockRejectedValue(
+      new ApiError(403, 'FORBIDDEN', 'You do not have permission to view this case.'),
+    );
+
+    const detail = await request(app)
+      .get('/api/v1/cases/case-1')
+      .set('Cookie', studentCookie);
+    expect(detail.status).toBe(403);
+    expect(detail.body.error.code).toBe('FORBIDDEN');
+    expect(detail.body.data).toBeUndefined();
+    expect(getCaseDetailMock).toHaveBeenCalledWith(
+      { id: student.id, role: RoleName.STUDENT, departmentId: null },
+      'case-1',
+    );
+
+    listCaseHistoryMock.mockRejectedValue(
+      new ApiError(403, 'FORBIDDEN', 'You do not have permission to view this case.'),
+    );
+    const history = await request(app)
+      .get('/api/v1/cases/case-1/history')
+      .set('Cookie', studentCookie);
+    expect(history.status).toBe(403);
+    expect(history.body.error.code).toBe('FORBIDDEN');
+    expect(history.body.data).toBeUndefined();
+    expect(listCaseHistoryMock).toHaveBeenCalledWith(
+      { id: student.id, role: RoleName.STUDENT, departmentId: null },
+      'case-1',
+      1,
+      10,
+    );
+  });
+
+  it('sanitizes unexpected errors from tracking services', async () => {
+    const privateError = 'database connection string must not be returned';
+    listCasesMock.mockRejectedValue(new Error(privateError));
+    const list = await request(app).get('/api/v1/cases').set('Cookie', cookieFor(iacUserId));
+    expect(list.status).toBe(500);
+    expect(list.body).toEqual({
+      success: false,
+      error: {
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'An unexpected error occurred',
+        details: [],
+      },
+    });
+    expect(JSON.stringify(list.body)).not.toContain(privateError);
+
+    getCaseDetailMock.mockRejectedValue(new Error(privateError));
+    const detail = await request(app)
+      .get('/api/v1/cases/case-1')
+      .set('Cookie', cookieFor(iacUserId));
+    expect(detail.status).toBe(500);
+    expect(detail.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(JSON.stringify(detail.body)).not.toContain(privateError);
+
+    listCaseHistoryMock.mockRejectedValue(new Error(privateError));
+    const history = await request(app)
+      .get('/api/v1/cases/case-1/history')
+      .set('Cookie', cookieFor(iacUserId));
+    expect(history.status).toBe(500);
+    expect(history.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(JSON.stringify(history.body)).not.toContain(privateError);
   });
 
   it('does not expose history mutation endpoints to ordinary users', async () => {
