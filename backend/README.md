@@ -55,9 +55,13 @@ Optional variables and defaults:
 | `JWT_ACCESS_EXPIRES_IN` | `15m` |
 | `JWT_REFRESH_EXPIRES_IN` | `7d` |
 
-Use separate credentials and services for development, automated tests, staging, and production. Set production values through the hosting platform's secret/environment-variable facility. Generate distinct, high-entropy JWT secrets for each environment and rotate them through an approved procedure. `SUPABASE_SERVICE_ROLE_KEY` must remain server-side and must never be placed in frontend variables.
+The application loads `.env` and validates its configuration during startup. The schema requires both JWT secret variables and checks that each contains at least 16 characters. It does **not** check entropy, cryptographic randomness, or that the access and refresh secret values differ. Generate each secret independently using a cryptographically secure generator; use separate values for every environment. Do not commit or share production secrets. If a key is exposed or suspected compromised, rotate it through the approved secret-management process; JWT key rotation invalidates tokens signed with the previous key.
 
-The Storage bucket configured by `SUPABASE_STORAGE_BUCKET` must exist and be **private**. The server checks this on startup and exits if the check fails. Provision and verify the bucket and its access policies through the approved Supabase administration process; no bucket setup or storage backup is automated by this repository.
+`CORS_ORIGIN` is the existing configuration variable for the allowed frontend origin. The schema validates it as a URL, and the CORS middleware uses that single configured string as its origin and sets `credentials: true` globally for cookie-based authentication. The application does not maintain an approved-origin allowlist, make credentials conditional, or implement an explicit wildcard policy. Configure the exact approved frontend origin for each environment; do not use wildcard origins in production.
+
+`SUPABASE_SERVICE_ROLE_KEY` is consumed by the server-side Supabase client in `src/config/supabase.ts`. Source inspection found no frontend source reference to this key. Keep it only in the backend's protected environment/secret store, never commit it, and do not include it in browser responses or logs. The current storage and error-handling code uses generic error messages rather than returning the key or raw service error details.
+
+The Storage bucket configured by `SUPABASE_STORAGE_BUCKET` must exist and be **private**. The server checks the bucket's existence and `public` flag on startup and exits if the check fails. This does not verify object upload/download behavior, backup, retention, or recovery. Provision and verify the actual bucket and its access policies through the approved Supabase administration process.
 
 ## API URLs and health checks
 
@@ -69,11 +73,36 @@ With the default local port:
 - Swagger UI: `http://localhost:5000/api/docs`
 - OpenAPI JSON: `http://localhost:5000/api/docs.json`
 
-The health endpoints return process-level status; they do not prove database connectivity, Storage object access, or end-to-end readiness. A platform probe can use `GET /health`, for example:
+Both `GET /health` and `GET /api/v1/health` are simple route handlers returning HTTP 200 and a JSON status, service name, environment, and timestamp. They do not call Prisma or Supabase. These are **basic liveness checks only**: they show that the HTTP process can answer, not that the database or Storage is reachable or that the application is ready to serve workflows.
+
+Database connectivity is not checked at startup or by either health endpoint. If PostgreSQL becomes unavailable, a health probe can still return 200 while database-dependent requests fail. Supabase Storage is different at startup: `server.ts` calls `listBuckets()` and verifies the configured bucket is private before listening. If this check fails, startup exits with an error. If Storage becomes unavailable after startup, the health endpoints still return 200 while Storage-dependent operations may fail. There is no separate readiness endpoint or ongoing dependency health check; this is a release-readiness gap.
+
+A platform liveness probe can use `GET /health`, for example:
 
 ```powershell
 Invoke-RestMethod http://localhost:5000/health
 ```
+
+Swagger UI and the OpenAPI JSON are registered unconditionally at `/api/docs` and `/api/docs.json`; no authentication or production-only restriction is applied in the application. They are accessible wherever the backend is reachable. If production policy requires limited API-spec access, restrict these paths using the approved hosting/network access controls; that restriction is not currently implemented by this backend.
+
+## Supabase Storage lifecycle, backup, and retention
+
+The configured bucket is private by requirement, and the application verifies bucket existence/privacy at startup. Uploaded object keys are built as `cases/{caseId}/{random UUID}-{sanitized filename}` in that bucket. Database document metadata stores the storage path. Downloads check application authorization and then issue a signed URL with a **60-second** expiration. Treat a signed URL as a temporary bearer link and do not publish or log it. These are implementation facts; no live bucket, access policy, upload, download, backup, or restore was checked as part of this documentation audit.
+
+The upload services for student evidence, authority reports, and Court documents attempt to remove the uploaded object if the following database transaction fails. If that cleanup attempt also fails, the service logs a generic cleanup error. Source inspection found no general user-facing document deletion route or scheduled retention/deletion job. This failure cleanup is not a backup or retention system.
+
+| Storage policy or evidence | Current status |
+| :--- | :--- |
+| Bucket name/private configuration | Code defaults to `case-documents` and checks existence/private status at startup. Actual deployed bucket configuration and policy have not been independently verified. |
+| Evidence/document object location | Code stores objects in the configured bucket under `cases/{caseId}/{random UUID}-{sanitized filename}` and records metadata/path in PostgreSQL. |
+| Backup owner/responsibility | **Not yet defined.** |
+| Backup frequency | **Not yet defined.** |
+| Retention period and ordinary deletion/cleanup policy | **Not yet defined.** Code only attempts cleanup after a failed metadata transaction; no general retention job was found. |
+| Recovery procedure and ownership | **Not yet defined.** |
+| Recovery testing | **Not yet completed.** |
+| Supabase Storage backup/retention verification | **Not yet completed.** |
+
+PostgreSQL backups do not contain Supabase Storage objects. A database restore alone cannot restore evidence/document files. Define a separate Storage backup, retention, ownership, and recovery process and test it safely before release acceptance. Do not assume a provider feature or backup frequency that has not been selected and verified.
 
 ## Prisma validation and migration safety
 
