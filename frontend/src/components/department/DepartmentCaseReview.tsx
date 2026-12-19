@@ -12,6 +12,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { useAuth } from '@/hooks/useAuth';
+import { getDashboardPathForRole } from '@/lib/auth';
 import { Alert, Button, Modal, PageLoadingSkeleton } from '@/components/ui';
 import { ApiClientError } from '@/lib/apiClient';
 import {
@@ -58,6 +60,7 @@ export function DepartmentCaseReview({
   params: Promise<{ id: string }>;
 }) {
   const { id: caseId } = use(params);
+  const { user } = useAuth();
   const [caseDetail, setCaseDetail] = useState<CaseDetail | null>(null);
   const [reports, setReports] = useState<DepartmentInvestigationReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -85,6 +88,12 @@ export function DepartmentCaseReview({
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
+  const breadcrumbs = [
+    { label: 'Dashboard', href: user ? getDashboardPathForRole(user.role) : '/department' },
+    { label: 'Case Queue', href: '/department/cases' },
+    { label: caseDetail?.caseNumber ?? 'Case' },
+  ];
+
   useEffect(() => {
     let active = true;
     setIsLoading(true);
@@ -110,12 +119,12 @@ export function DepartmentCaseReview({
   }, [caseId, loadAttempt]);
 
   if (isLoading && !caseDetail) {
-    return <PageLoadingSkeleton label="Loading department case" />;
+    return <PageContainer title="Case" breadcrumbs={breadcrumbs}><PageLoadingSkeleton label="Loading department case" /></PageContainer>;
   }
 
   if (!caseDetail) {
     return (
-      <PageContainer title="Department case review">
+      <PageContainer title="Department case review" breadcrumbs={breadcrumbs}>
         <Alert variant="error" title="Unable to open case">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{loadError ?? 'The case details are unavailable.'}</span>
@@ -325,6 +334,7 @@ export function DepartmentCaseReview({
 
   return (
     <PageContainer
+      breadcrumbs={breadcrumbs}
       title={`Case ${caseDetail.caseNumber}`}
       description="Review IAC findings and supporting evidence before recording a Department decision."
       actions={
@@ -361,9 +371,9 @@ export function DepartmentCaseReview({
         </Alert>
       )}
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
         <div className="grid min-w-0 content-start gap-5">
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -383,7 +393,7 @@ export function DepartmentCaseReview({
             </p>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <h2 className="font-display text-lg font-bold text-slate-900">
               IAC investigation reports
             </h2>
@@ -420,7 +430,7 @@ export function DepartmentCaseReview({
           </section>
 
           {canRecordDecision && (
-            <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
               <h2 className="font-display text-lg font-bold text-slate-900">
                 Department decision
               </h2>
@@ -627,7 +637,7 @@ export function DepartmentCaseReview({
           )}
 
           {caseDetail.decisions.length > 0 && (
-            <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
               <h2 className="font-display text-lg font-bold text-slate-900">
                 Previous decisions
               </h2>
@@ -656,7 +666,7 @@ export function DepartmentCaseReview({
             </section>
           )}
 
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <History className="h-5 w-5 text-brand-600" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold text-slate-900">Case history</h2>
@@ -668,7 +678,7 @@ export function DepartmentCaseReview({
                 {caseDetail.histories.map((history, index) => (
                   <li
                     key={history.id}
-                    className="relative grid grid-cols-[20px_1fr] gap-3 pb-5 last:pb-0"
+                    className="relative grid grid-cols-[20px_minmax(0,1fr)] gap-3 pb-5 last:pb-0"
                   >
                     {index < caseDetail.histories.length - 1 && (
                       <span
@@ -684,7 +694,7 @@ export function DepartmentCaseReview({
                       <p className="text-sm font-semibold text-slate-800">
                         {history.activityDescription}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 break-all text-xs text-slate-500">
                         {formatStatus(history.newStatus)} · {formatDateTime(history.activityDate)}
                       </p>
                     </div>
@@ -695,8 +705,8 @@ export function DepartmentCaseReview({
           </section>
         </div>
 
-        <aside className="grid min-w-0 content-start gap-5">
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+        <aside className="grid min-w-0 grid-cols-1 content-start gap-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <h2 className="font-display text-base font-bold text-slate-900">Case information</h2>
             <dl className="mt-4 grid gap-4 text-sm">
               <div>
@@ -733,7 +743,7 @@ export function DepartmentCaseReview({
             </dl>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <h2 className="font-display text-base font-bold text-slate-900">
               Supporting evidence
             </h2>
@@ -742,17 +752,17 @@ export function DepartmentCaseReview({
                 No supporting evidence documents are available.
               </p>
             ) : (
-              <div className="mt-3 grid gap-2">
+              <div className="mt-3 grid min-w-0 grid-cols-1 gap-2">
                 {evidence.map((document) => (
-                  <div key={document.id} className="min-w-0 rounded-lg border border-slate-200 p-3">
+                  <div key={document.id} className="min-w-0 max-w-full overflow-hidden rounded-lg border border-slate-200 p-3">
                     <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800">
                       <FileText className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                      <span className="truncate">{document.fileName}</span>
+                      <span className="min-w-0 flex-1 break-all sm:truncate" title={document.fileName}>{document.fileName}</span>
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 break-all text-xs text-slate-500">
                       {document.mimeType} · {formatFileSize(document.fileSizeBytes)}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 break-all text-xs text-slate-500">
                       Uploaded {formatDateTime(document.uploadDate)}
                     </p>
                     <Button

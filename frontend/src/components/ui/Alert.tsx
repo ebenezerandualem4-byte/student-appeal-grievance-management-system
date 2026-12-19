@@ -57,7 +57,7 @@ export function Alert({
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         {title && <p className="font-semibold">{title}</p>}
-        <div className={title ? 'mt-0.5' : ''}>{children}</div>
+        <div className={title ? 'mt-0.5 break-words' : 'break-words'}>{children}</div>
       </div>
       {onDismiss && (
         <button
