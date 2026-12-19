@@ -236,6 +236,9 @@ describe('Court referral routes', () => {
       .send({ courtOutcome: 'Appeal upheld by Court.' });
     expectSanitizedInternalServerError(outcomeResponse, internalError);
 
+    routeMocks.findCase.mockResolvedValue(
+      buildRouteCaseRecord(CaseStage.COURT, CaseStatus.REFERRED_TO_COURT),
+    );
     routeMocks.getCourtReferral.mockRejectedValueOnce(new Error(internalError));
     const statusResponse = await request(app)
       .get(`/api/v1/cases/${caseId}/court-referral`)
