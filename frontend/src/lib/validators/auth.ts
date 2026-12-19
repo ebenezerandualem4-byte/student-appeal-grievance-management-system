@@ -75,6 +75,18 @@ export function validateRegisterForm(
     errors.password = 'Password is required.';
   } else if (values.password.length < 8) {
     errors.password = 'Password must be at least 8 characters long.';
+  } else if (values.password.length > 72) {
+    errors.password = 'Password must be at most 72 characters long.';
+  } else if (/\s/.test(values.password)) {
+    errors.password = 'Password must not contain spaces.';
+  } else if (!/[A-Z]/.test(values.password)) {
+    errors.password = 'Password must contain at least one uppercase letter.';
+  } else if (!/[a-z]/.test(values.password)) {
+    errors.password = 'Password must contain at least one lowercase letter.';
+  } else if (!/[0-9]/.test(values.password)) {
+    errors.password = 'Password must contain at least one number.';
+  } else if (!/[^A-Za-z0-9]/.test(values.password)) {
+    errors.password = 'Password must contain at least one special character.';
   }
 
   if (!values.confirmPassword) {
