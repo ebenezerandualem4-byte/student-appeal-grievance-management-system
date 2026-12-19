@@ -527,9 +527,9 @@ describe('Evidence Upload & Secure Download (Issue 08 - Phase 4.2)', () => {
       .set('Cookie', ['accessToken=student-1-token'])
       .attach('file', PDF_BYTES, { filename: 'evidence.pdf', contentType: 'application/pdf' });
 
-    uploadSpy.mockRestore();
-    expectSanitizedInternalServerError(response, internalError);
     expect(uploadSpy).toHaveBeenCalledOnce();
+    expectSanitizedInternalServerError(response, internalError);
+    uploadSpy.mockRestore();
     expect(mockDocuments).toHaveLength(0);
   });
 });
@@ -649,9 +649,9 @@ describe('Staff & Role-Scoped Document Download Authorization (Issue 08 - Phase 
         .get('/api/v1/documents/doc-iac-evidence/download')
         .set('Cookie', ['accessToken=iac-token']);
 
-      downloadSpy.mockRestore();
       expectSanitizedInternalServerError(response, internalError);
       expect(downloadSpy).toHaveBeenCalledOnce();
+      downloadSpy.mockRestore();
     });
   });
 
