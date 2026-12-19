@@ -17,10 +17,12 @@ The frontend proxies API requests through its own origin so browser authenticati
 
 ## Backend Setup (`backend/`)
 
+For the detailed backend deployment, migration, recovery, and release-acceptance status, see [`backend/README.md`](backend/README.md).
+
 ### Prerequisites
 
 - Node.js **22 or later**, as required by `backend/package.json`. GitHub Actions currently uses Node.js 24; use Node.js 24 locally to match CI where possible.
-- npm **10 or later** is the project setup recommendation. npm is not independently pinned in `package.json`; CI uses the npm version bundled with its Node.js 24 setup.
+- npm is not independently pinned in `package.json`; use the npm bundled with the supported Node.js installation. CI uses Node.js 24 and the committed lockfile.
 - A development Supabase project with PostgreSQL and a private Storage bucket named `case-documents`. Do not use production resources for local development.
 
 The backend uses npm and the committed `backend/package-lock.json` (lockfile version 3). Run `npm ci` from `backend/` to install the exact locked dependency tree; do not use `npm install` for a clean or CI-equivalent install.
@@ -69,6 +71,8 @@ npm test
 
 `npm test` runs Vitest under `tests/unit/` and `tests/integration/`. The separate `npm run test:db` and `npm run test:storage` scripts require `TEST_DATABASE_URL` to target PostgreSQL on `localhost` or `127.0.0.1` and the database named `sagms_test`; the storage suite also uses the configured Supabase project and Storage bucket. These suites create and clean up test records and files. Only run them with dedicated disposable test resources and never point them at production.
 
+Many default workflow tests use mocks. The separate real database and Supabase Storage integration checks, Storage backup/retention checks, and production deployment have not been completed as release evidence. Explicit security readiness and PM/Product Owner acceptance are still required.
+
 Run static checks with:
 
 ```powershell
@@ -105,7 +109,7 @@ npm run format:check
 All Prisma and database commands below should be run from the `backend/` directory using Windows PowerShell.
 
 ### 1. Prerequisites
-- **Node.js 22+** and **npm 10+** (see [Backend Setup](#backend-setup-backend))
+- **Node.js 22+** (Node.js 24 is used by CI); npm is not independently pinned (see [Backend Setup](#backend-setup-backend))
 - **PostgreSQL** or **Supabase PostgreSQL** database access
 
 ### 2. Environment Configuration
