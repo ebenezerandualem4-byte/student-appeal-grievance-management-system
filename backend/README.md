@@ -86,7 +86,7 @@ Run Prisma commands from `backend/` and confirm which environment the local envi
 | `npm run build` | Generates Prisma Client and compiles the backend; does not apply migrations or seed data. |
 | `npx prisma migrate status` | Connects to the configured database to read migration status; it does not apply migrations. Confirm the target database first. |
 | `npm run prisma:migrate:dev -- --name <migration_name>` | **Writes:** creates a migration and applies it to the configured development database. Use only with a disposable/local development database. |
-| `npm run prisma:migrate:deploy` | **Writes:** applies pending committed migrations to the configured database. This is not run automatically by CI or server startup. |
+| `npm run prisma:migrate:deploy` | **Writes:** applies pending migration files present in `prisma/migrations` to the configured database. The command does not check Git commit state; review and commit migration files before a release. This is not run automatically by CI or server startup. |
 | `npm run prisma:seed` | **Writes:** runs the reference-data seed script. It is not run automatically by build, CI, or startup. |
 
 For a shared or production release, the intended sequence is gated and manual:
