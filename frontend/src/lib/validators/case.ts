@@ -1,5 +1,5 @@
 
-const MAX_EVIDENCE_FILES = 5;
+export const MAX_EVIDENCE_FILES = 5;
 const MAX_EVIDENCE_SIZE_BYTES = 10 * 1024 * 1024;
 
 const ALLOWED_FILE_TYPES: Record<string, string> = {
