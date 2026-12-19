@@ -184,6 +184,7 @@ export default function RegisterPage() {
               label="Student ID Number"
               name="studentIdNumber"
               placeholder="e.g. 1601522"
+              maxLength={20}
               required
               value={values.studentIdNumber}
               onChange={handleFieldChange('studentIdNumber')}
@@ -198,6 +199,7 @@ export default function RegisterPage() {
               name="fullName"
               autoComplete="name"
               placeholder="e.g. Altaseb Chernet"
+              maxLength={100}
               required
               value={values.fullName}
               onChange={handleFieldChange('fullName')}
@@ -283,6 +285,7 @@ export default function RegisterPage() {
               autoComplete="new-password"
               placeholder="Minimum 8 characters"
               hint="At least 8 characters"
+              maxLength={72}
               required
               value={values.password}
               onChange={handleFieldChange('password')}
@@ -298,6 +301,7 @@ export default function RegisterPage() {
               type="password"
               autoComplete="new-password"
               placeholder="Re-enter password"
+              maxLength={72}
               required
               value={values.confirmPassword}
               onChange={handleFieldChange('confirmPassword')}
