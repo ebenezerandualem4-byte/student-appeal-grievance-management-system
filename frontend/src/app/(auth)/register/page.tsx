@@ -284,7 +284,7 @@ export default function RegisterPage() {
               type="password"
               autoComplete="new-password"
               placeholder="Minimum 8 characters"
-              hint="At least 8 characters"
+              hint="8-72 characters; include upper/lowercase, a number, and a symbol. No spaces."
               maxLength={72}
               required
               value={values.password}
