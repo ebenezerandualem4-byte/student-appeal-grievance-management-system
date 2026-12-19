@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { use, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import {
@@ -96,9 +98,7 @@ export function DepartmentCaseReview({
       .catch((error: unknown) => {
         if (!active) return;
         setLoadError(
-          error instanceof Error
-            ? error.message
-            : 'The case could not be loaded.',
+          getUserFacingApiError(error, 'The case could not be loaded.'),
         );
       })
       .finally(() => {
@@ -204,7 +204,7 @@ export function DepartmentCaseReview({
         setFeedback({
           variant: 'error',
           title: 'Could not record decision',
-          message: error.message,
+          message: getUserFacingApiError(error, 'The decision could not be recorded. Please try again.'),
         });
       } else {
         setFeedback({
@@ -245,9 +245,7 @@ export function DepartmentCaseReview({
         variant: 'error',
         title: 'Could not close case',
         message:
-          error instanceof Error
-            ? error.message
-            : 'The case could not be closed. Please try again.',
+          getUserFacingApiError(error, 'The case could not be closed. Please try again.'),
       });
     } finally {
       setIsClosing(false);
@@ -297,9 +295,7 @@ export function DepartmentCaseReview({
         variant: 'error',
         title: 'Could not escalate case',
         message:
-          error instanceof Error
-            ? error.message
-            : 'The case could not be escalated. Please try again.',
+          getUserFacingApiError(error, 'The case could not be escalated. Please try again.'),
       });
     } finally {
       setIsEscalating(false);
@@ -316,9 +312,7 @@ export function DepartmentCaseReview({
         variant: 'error',
         title: 'Could not download evidence',
         message:
-          error instanceof Error
-            ? error.message
-            : 'The secure evidence link could not be created.',
+          getUserFacingApiError(error, 'The secure evidence link could not be created.'),
       });
     } finally {
       setDownloadingId(null);

@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -60,9 +62,7 @@ export default function ProfilePage() {
       .catch((error: unknown) => {
         if (!isCurrent) return;
         setPageError(
-          error instanceof ApiClientError
-            ? error.message
-            : 'Could not load your profile. Please try again.',
+          getUserFacingApiError(error, 'Could not load your profile. Please try again.'),
         );
       })
       .finally(() => {
@@ -88,9 +88,7 @@ export default function ProfilePage() {
       .catch((error: unknown) => {
         if (!isCurrent) return;
         setDepartmentError(
-          error instanceof ApiClientError
-            ? error.message
-            : 'Could not load active departments. Please try again.',
+          getUserFacingApiError(error, 'Could not load active departments. Please try again.'),
         );
       })
       .finally(() => {
@@ -164,7 +162,7 @@ export default function ProfilePage() {
           Object.keys(backendErrors).length > 0 ||
             error.code === 'INVALID_DEPARTMENT'
             ? null
-            : error.message,
+            : getUserFacingApiError(error, 'Your profile could not be updated. Please try again.'),
         );
       } else {
         setPageError('Could not update your profile. Please try again.');
