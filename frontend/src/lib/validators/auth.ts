@@ -3,6 +3,7 @@ import type { LoginPayload, RegisterStudentPayload } from '@/types/auth';
 export type FieldErrors<T extends string> = Partial<Record<T, string>>;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DBU_EMAIL_DOMAIN = '@dbu.edu.et';
 
 export function validateLoginForm(
   values: LoginPayload,
@@ -34,14 +35,24 @@ export function validateRegisterForm(
 ): FieldErrors<keyof RegisterFormValues> {
   const errors: FieldErrors<keyof RegisterFormValues> = {};
 
-  if (!values.studentIdNumber.trim()) {
+  const studentIdNumber = values.studentIdNumber.trim();
+  if (!studentIdNumber) {
     errors.studentIdNumber = 'Student ID number is required.';
+  } else if (!/^[A-Za-z0-9/-]{5,20}$/.test(studentIdNumber)) {
+    errors.studentIdNumber =
+      'Student ID must be 5-20 characters using only letters, numbers, / or -.';
   }
 
-  if (!values.fullName.trim()) {
+  const fullName = values.fullName.trim();
+  if (!fullName) {
     errors.fullName = 'Full name is required.';
-  } else if (values.fullName.trim().length < 2) {
-    errors.fullName = 'Full name must be at least 2 characters.';
+  } else if (fullName.length < 3) {
+    errors.fullName = 'Full name must be at least 3 characters.';
+  } else if (fullName.length > 100) {
+    errors.fullName = 'Full name must be at most 100 characters.';
+  } else if (!/^[A-Za-z\s.'-]+$/.test(fullName)) {
+    errors.fullName =
+      'Full name may only contain letters, spaces, periods, apostrophes, and hyphens.';
   }
 
   const email = values.email.trim();
@@ -49,10 +60,15 @@ export function validateRegisterForm(
     errors.email = 'University email is required.';
   } else if (!EMAIL_REGEX.test(email)) {
     errors.email = 'Please enter a valid email address.';
+  } else if (!email.toLowerCase().endsWith(DBU_EMAIL_DOMAIN)) {
+    errors.email = 'Student email must use the @dbu.edu.et domain.';
   }
 
-  if (!values.departmentId.trim()) {
+  const departmentId = values.departmentId.trim();
+  if (!departmentId) {
     errors.departmentId = 'Please select your department.';
+  } else if (!/^[A-Za-z0-9_-]{3,50}$/.test(departmentId)) {
+    errors.departmentId = 'Please select a valid department.';
   }
 
   if (!values.password) {
