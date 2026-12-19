@@ -17,30 +17,70 @@ The frontend proxies API requests through its own origin so browser authenticati
 
 ## Backend Setup (`backend/`)
 
-### 1. Prerequisites
-- Node.js 20+
-- npm 10+
-- Supabase project (PostgreSQL + private Storage bucket `case-documents`)
+### Prerequisites
 
-### 2. Environment Variables
-Configure `backend/.env` from `backend/.env.example` before running the server or Prisma commands (see [Environment Configuration](#2-environment-configuration) under Database Setup).
+- Node.js **22 or later**, as required by `backend/package.json`. GitHub Actions currently uses Node.js 24; use Node.js 24 locally to match CI where possible.
+- npm **10 or later** is the project setup recommendation. npm is not independently pinned in `package.json`; CI uses the npm version bundled with its Node.js 24 setup.
+- A development Supabase project with PostgreSQL and a private Storage bucket named `case-documents`. Do not use production resources for local development.
 
-### 3. Install Dependencies & Generate Prisma Client
+The backend uses npm and the committed `backend/package-lock.json` (lockfile version 3). Run `npm ci` from `backend/` to install the exact locked dependency tree; do not use `npm install` for a clean or CI-equivalent install.
+
+### Configure the environment
+
+From `backend/`, copy the example file and set its values privately:
+
 ```powershell
-cd backend
+Copy-Item .env.example .env
+```
+
+The backend requires these environment-variable names: `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET`. The JWT secrets must each be at least 16 characters. Do not put secret values in documentation, source control, or frontend configuration.
+
+Optional variables and their application defaults are: `NODE_ENV` (`development`), `PORT` (`5000`), `CORS_ORIGIN` (`http://localhost:3000`), `SUPABASE_STORAGE_BUCKET` (`case-documents`), `JWT_ACCESS_EXPIRES_IN` (`15m`), and `JWT_REFRESH_EXPIRES_IN` (`7d`). `NODE_ENV` accepts `development`, `test`, or `production`.
+
+Use separate, non-production credentials and services for development and tests. The default `development` environment is for local work; `test` is for automated tests and must not use production database or storage resources; `production` is only for the deployed service and its managed secrets. Never copy production secrets into a developer's `.env` or test configuration.
+
+### Install and start locally
+
+From the repository root, run:
+
+```powershell
+Set-Location backend
 npm ci
 npm run prisma:generate
-```
-
-### 4. Run Locally
-```powershell
 npm run dev
 ```
-- API base URL: `http://localhost:5000/api/v1`
-- Health check: `http://localhost:5000/api/v1/health` (or `http://localhost:5000/health`)
-- Swagger / OpenAPI UI: `http://localhost:5000/api/docs`
 
-### 5. Available Backend Scripts
+The dev server requires a valid `.env` and verifies the configured private Storage bucket before it starts listening. The API base URL is `http://localhost:5000/api/v1`; the health endpoint is `http://localhost:5000/api/v1/health` (also available at `/health`), and Swagger UI is `http://localhost:5000/api/docs`.
+
+For a compiled local run, use:
+
+```powershell
+npm run build
+npm start
+```
+
+### Tests and code checks
+
+Run the unit and API integration suites (the same test command used in CI) from `backend/`:
+
+```powershell
+npm test
+```
+
+`npm test` runs Vitest under `tests/unit/` and `tests/integration/`. The separate `npm run test:db` and `npm run test:storage` scripts operate on a real local PostgreSQL test database named `sagms_test`; the storage suite also accesses Supabase Storage. They create and clean up test records and files. Only run them with dedicated disposable test resources and never point them at production.
+
+Run static checks with:
+
+```powershell
+npm run lint
+npm run typecheck
+npm run format:check
+```
+
+`npm run typecheck` generates the Prisma client before running TypeScript. The CI workflow also runs `npm run prisma:validate` and `npm run build`. CI does not apply database migrations or run the separate database/storage test suites.
+
+### Backend scripts
+
 | Command | Description |
 | :--- | :--- |
 | `npm run dev` | Start Express dev server with `tsx watch` |
@@ -48,8 +88,10 @@ npm run dev
 | `npm run start` | Run compiled production server (`dist/server.js`) |
 | `npm run lint` | Run ESLint across `src/` and `tests/` |
 | `npm run format:check` | Check Prettier formatting |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit & integration tests |
+| `npm run typecheck` | Generate Prisma Client and run `tsc --noEmit` |
+| `npm test` | Run Vitest unit and API integration tests |
+| `npm run test:db` | Run real PostgreSQL tests against the isolated local `sagms_test` database |
+| `npm run test:storage` | Run the real PostgreSQL and Supabase Storage integration test |
 | `npm run prisma:validate` | Validate `prisma/schema.prisma` |
 | `npm run prisma:generate` | Generate Prisma Client |
 | `npm run prisma:migrate:dev -- --name <migration_name>` | Create and apply a named local development migration |
@@ -63,27 +105,19 @@ npm run dev
 All Prisma and database commands below should be run from the `backend/` directory using Windows PowerShell.
 
 ### 1. Prerequisites
-- **Node.js 20+** and **npm 10+**
+- **Node.js 22+** and **npm 10+** (see [Backend Setup](#backend-setup-backend))
 - **PostgreSQL** or **Supabase PostgreSQL** database access
-- Install backend dependencies cleanly from `backend/`:
-  ```powershell
-  cd backend
-  npm ci
-  ```
 
 ### 2. Environment Configuration
-Copy `backend/.env.example` to `backend/.env` and provide your own database connection strings (keep all credentials private and **never** commit `.env`):
-```powershell
-Copy-Item .env.example .env
-```
+Configure `backend/.env` as described in [Backend Setup](#configure-the-environment). Keep all credentials private and **never** commit `.env`.
 - **`DATABASE_URL`**: Pooled PostgreSQL connection string (e.g., Supabase PgBouncer on port `6543` with `?pgbouncer=true`) used by Prisma Client at runtime.
 - **`DIRECT_URL`**: Direct PostgreSQL connection string (e.g., port `5432`) required by Prisma Migrate to apply schema migrations.
 
 ### 3. Prisma Validation & Client Generation
-Before running migrations or starting the server, validate the schema and generate the Prisma Client:
+Before running migrations, validate the schema and generate the Prisma Client:
 ```powershell
-npx prisma validate
-npx prisma generate
+npm run prisma:validate
+npm run prisma:generate
 ```
 
 ### 4. Local Development Migrations
@@ -98,7 +132,7 @@ To apply existing, committed migrations to a shared, staging, or production data
 ```powershell
 npm run prisma:migrate:deploy
 ```
-This applies pending migration files in `backend/prisma/migrations/` and does **not** generate new migrations. Migration files must be reviewed and committed before deployment.
+This applies pending migration files in `backend/prisma/migrations/` and does **not** generate new migrations. Migration files must be reviewed and committed before deployment. Confirm the selected environment and obtain the required deployment approval before applying migrations; never run development migration commands against a shared or production database.
 
 ### 6. Database Seeding
 To seed reference data (`backend/prisma/seed.ts`):
