@@ -806,7 +806,7 @@ describe('mock-backed backend API acceptance journey', () => {
     });
 
     const history = await request(app)
-      .get(`/api/v1/cases/${caseId}/history`)
+      .get(`/api/v1/cases/${caseId}/history?limit=20`)
       .set('Cookie', studentCookie);
     expect(history.status).toBe(200);
     const historyEvents = history.body.data as JourneyHistoryEvent[];
