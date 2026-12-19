@@ -10,6 +10,7 @@ import {
   DocumentType,
   RoleName,
 } from '@prisma/client';
+import { expectSanitizedInternalServerError } from '../helpers/expect-sanitized-internal-server-error';
 
 const {
   mockUsers,
@@ -412,11 +413,13 @@ describe('Authority Report Upload API', () => {
 
   describe('Transaction and storage cleanup', () => {
     it('removes the stored file when document persistence fails', async () => {
-      mockCreateDocument.mockRejectedValue(new Error('Mock persistence failure'));
+      const internalError =
+        'postgres://private-user:db-password@internal/db; REPORT_KEY=private-token';
+      mockCreateDocument.mockRejectedValue(new Error(internalError));
 
       const response = await uploadPdf('college-token');
 
-      expect(response.status).toBeGreaterThanOrEqual(400);
+      expectSanitizedInternalServerError(response, internalError);
       expect(mockUploadFile).toHaveBeenCalledOnce();
       expect(mockRemoveFile).toHaveBeenCalledWith(
         'cases/case-1/test-authority-report.pdf',

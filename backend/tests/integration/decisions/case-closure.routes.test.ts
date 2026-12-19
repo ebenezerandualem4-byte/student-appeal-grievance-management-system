@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { CaseStage, CaseStatus, RoleName } from '@prisma/client';
+import { expectSanitizedInternalServerError } from '../../helpers/expect-sanitized-internal-server-error';
 import {
   activeAvpUser,
   activeCollegeUser,
@@ -125,5 +126,18 @@ describe('POST /api/v1/cases/:id/close', () => {
     }
 
     expect(routeMocks.closeCase).not.toHaveBeenCalled();
+  });
+
+  it('sanitizes an unexpected closure service error', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; JWT_SECRET=private-token';
+    routeMocks.closeCase.mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(getTestApp())
+      .post(url)
+      .set('Cookie', cookieFor(departmentUserId));
+
+    expectSanitizedInternalServerError(response, internalError);
+    expect(routeMocks.closeCase).toHaveBeenCalledOnce();
   });
 });

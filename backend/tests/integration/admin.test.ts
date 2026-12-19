@@ -228,6 +228,19 @@ function cookieFor(userId: string, role: RoleName): string {
   return `accessToken=${signAccessToken({ sub: userId, role })}`;
 }
 
+function expectSanitizedServerError(
+  response: {
+    status: number;
+    body: { error?: { code?: string; message?: string } };
+  },
+  sensitiveMessage: string,
+): void {
+  expect(response.status).toBe(500);
+  expect(response.body.error?.code).toBe('INTERNAL_SERVER_ERROR');
+  expect(response.body.error?.message).toBe('An unexpected error occurred');
+  expect(JSON.stringify(response.body)).not.toContain(sensitiveMessage);
+}
+
 describe('Admin Management (FR-32, FR-33, FR-34)', () => {
   it('denies non-admin users from accessing admin endpoints', async () => {
     const res = await request(app)
@@ -347,5 +360,249 @@ describe('Admin Management (FR-32, FR-33, FR-34)', () => {
       .send({ description: 'Updated academic grading issues' });
     expect(updateCat.status).toBe(200);
     expect(updateCat.body.data.description).toBe('Updated academic grading issues');
+  });
+
+  it('allows an administrator to list roles, read a user, and list departments and categories safely', async () => {
+    const adminCookie = cookieFor('admin-1', RoleName.SYSTEM_ADMIN);
+
+    const roleRes = await request(app)
+      .get('/api/v1/admin/roles')
+      .set('Cookie', [adminCookie]);
+    expect(roleRes.status).toBe(200);
+    expect(roleRes.body.success).toBe(true);
+    expect(roleRes.body.data).toHaveLength(roles.length);
+    expect(roleRes.body.data[0]).toMatchObject({
+      id: expect.any(String),
+      name: expect.any(String),
+      description: expect.any(String),
+    });
+
+    const userRes = await request(app)
+      .get('/api/v1/admin/users/student-1')
+      .set('Cookie', [adminCookie]);
+    expect(userRes.status).toBe(200);
+    expect(userRes.body).toMatchObject({ success: true });
+    expect(userRes.body.data).toMatchObject({
+      id: 'student-1',
+      email: 'altaseb@dbu.edu.et',
+      role: { id: 'role-student', name: RoleName.STUDENT },
+      department: { id: 'dept-se', name: 'Software Engineering' },
+    });
+    expect(userRes.body.data).not.toHaveProperty('password');
+    expect(userRes.body.data).not.toHaveProperty('passwordHash');
+
+    const departmentsRes = await request(app)
+      .get('/api/v1/admin/departments')
+      .set('Cookie', [adminCookie]);
+    expect(departmentsRes.status).toBe(200);
+    expect(departmentsRes.body.success).toBe(true);
+    expect(departmentsRes.body.data).toEqual([
+      {
+        id: 'dept-se',
+        name: 'Software Engineering',
+        description: 'SE Dept',
+        isActive: true,
+      },
+    ]);
+
+    const categoriesRes = await request(app)
+      .get('/api/v1/admin/categories')
+      .set('Cookie', [adminCookie]);
+    expect(categoriesRes.status).toBe(200);
+    expect(categoriesRes.body.success).toBe(true);
+    expect(categoriesRes.body.data).toEqual([
+      {
+        id: 'cat-1',
+        name: 'Academic-related',
+        description: 'Grading issues',
+        isActive: true,
+      },
+    ]);
+  });
+
+  it('denies non-admin access to each required admin endpoint', async () => {
+    const studentCookie = cookieFor('student-1', RoleName.STUDENT);
+    const responses = [
+      await request(app).get('/api/v1/admin/roles').set('Cookie', [studentCookie]),
+      await request(app)
+        .get('/api/v1/admin/users/student-1')
+        .set('Cookie', [studentCookie]),
+      await request(app)
+        .patch('/api/v1/admin/users/student-1')
+        .set('Cookie', [studentCookie])
+        .send({ fullName: 'Unauthorized Update' }),
+      await request(app).get('/api/v1/admin/departments').set('Cookie', [studentCookie]),
+      await request(app).get('/api/v1/admin/categories').set('Cookie', [studentCookie]),
+    ];
+
+    for (const response of responses) {
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe('FORBIDDEN');
+    }
+  });
+
+  it('updates only allowed user profile fields and omits credentials from the response', async () => {
+    const adminCookie = cookieFor('admin-1', RoleName.SYSTEM_ADMIN);
+    const { prisma } = await import('../../src/config/prisma');
+    vi.mocked(prisma.user.update).mockClear();
+
+    const response = await request(app)
+      .patch('/api/v1/admin/users/student-1')
+      .set('Cookie', [adminCookie])
+      .send({
+        fullName: 'Updated Student Name',
+        email: 'updated.student@dbu.edu.et',
+        departmentId: 'dept-se',
+        studentIdNumber: '1601998',
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.message).toBe('User account updated successfully');
+    expect(response.body.data).toMatchObject({
+      id: 'student-1',
+      fullName: 'Updated Student Name',
+      email: 'updated.student@dbu.edu.et',
+      departmentId: 'dept-se',
+      studentIdNumber: '1601998',
+      accountStatus: AccountStatus.ACTIVE,
+      role: { name: RoleName.STUDENT },
+    });
+    expect(response.body.data).not.toHaveProperty('password');
+    expect(response.body.data).not.toHaveProperty('passwordHash');
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'student-1' },
+        data: {
+          fullName: 'Updated Student Name',
+          email: 'updated.student@dbu.edu.et',
+          departmentId: 'dept-se',
+          studentIdNumber: '1601998',
+        },
+      }),
+    );
+  });
+
+  it('rejects malformed, missing, and nonexistent user IDs for the applicable routes', async () => {
+    const adminCookie = cookieFor('admin-1', RoleName.SYSTEM_ADMIN);
+
+    const malformedGet = await request(app)
+      .get('/api/v1/admin/users/bad%20id')
+      .set('Cookie', [adminCookie]);
+    expect(malformedGet.status).toBe(400);
+    expect(malformedGet.body.error.code).toBe('VALIDATION_ERROR');
+    expect(malformedGet.body.error.details).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'id' })]),
+    );
+
+    const malformedPatch = await request(app)
+      .patch('/api/v1/admin/users/bad%20id')
+      .set('Cookie', [adminCookie])
+      .send({ fullName: 'Updated Name' });
+    expect(malformedPatch.status).toBe(400);
+    expect(malformedPatch.body.error.code).toBe('VALIDATION_ERROR');
+
+    const nonexistentGet = await request(app)
+      .get('/api/v1/admin/users/missing-user')
+      .set('Cookie', [adminCookie]);
+    expect(nonexistentGet.status).toBe(404);
+    expect(nonexistentGet.body.error.code).toBe('USER_NOT_FOUND');
+
+    const nonexistentPatch = await request(app)
+      .patch('/api/v1/admin/users/missing-user')
+      .set('Cookie', [adminCookie])
+      .send({ fullName: 'Updated Name' });
+    expect(nonexistentPatch.status).toBe(404);
+    expect(nonexistentPatch.body.error.code).toBe('USER_NOT_FOUND');
+
+    const missingPatchId = await request(app)
+      .patch('/api/v1/admin/users')
+      .set('Cookie', [adminCookie])
+      .send({ fullName: 'Updated Name' });
+    expect(missingPatchId.status).toBe(404);
+    expect(missingPatchId.body.error.code).toBe('ROUTE_NOT_FOUND');
+  });
+
+  it('rejects empty, invalid, and unsupported user update fields without writing', async () => {
+    const adminCookie = cookieFor('admin-1', RoleName.SYSTEM_ADMIN);
+    const { prisma } = await import('../../src/config/prisma');
+    vi.mocked(prisma.user.update).mockClear();
+
+    const invalidBodies = [
+      {},
+      { email: 'not-an-email' },
+      { fullName: 'ab' },
+      { password: 'NotAllowed123!' },
+      { passwordHash: 'NotAllowed123!' },
+      { role: RoleName.SYSTEM_ADMIN },
+      { accountStatus: AccountStatus.SUSPENDED },
+    ];
+
+    for (const body of invalidBodies) {
+      const response = await request(app)
+        .patch('/api/v1/admin/users/student-1')
+        .set('Cookie', [adminCookie])
+        .send(body);
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    }
+
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('sanitizes service errors from each required admin endpoint', async () => {
+    const adminCookie = cookieFor('admin-1', RoleName.SYSTEM_ADMIN);
+    const { adminService } = await import('../../src/services/admin.service');
+
+    const rolesError = 'roles datastore connection string';
+    const rolesSpy = vi
+      .spyOn(adminService, 'listRoles')
+      .mockRejectedValueOnce(new Error(rolesError));
+    const rolesResponse = await request(app)
+      .get('/api/v1/admin/roles')
+      .set('Cookie', [adminCookie]);
+    expectSanitizedServerError(rolesResponse, rolesError);
+    rolesSpy.mockRestore();
+
+    const userError = 'private user datastore detail';
+    const userSpy = vi
+      .spyOn(adminService, 'getUserById')
+      .mockRejectedValueOnce(new Error(userError));
+    const userResponse = await request(app)
+      .get('/api/v1/admin/users/student-1')
+      .set('Cookie', [adminCookie]);
+    expectSanitizedServerError(userResponse, userError);
+    userSpy.mockRestore();
+
+    const updateError = 'private profile update detail';
+    const updateSpy = vi
+      .spyOn(adminService, 'updateUser')
+      .mockRejectedValueOnce(new Error(updateError));
+    const updateResponse = await request(app)
+      .patch('/api/v1/admin/users/student-1')
+      .set('Cookie', [adminCookie])
+      .send({ fullName: 'Updated Name' });
+    expectSanitizedServerError(updateResponse, updateError);
+    updateSpy.mockRestore();
+
+    const departmentsError = 'private department datastore detail';
+    const departmentsSpy = vi
+      .spyOn(adminService, 'listDepartments')
+      .mockRejectedValueOnce(new Error(departmentsError));
+    const departmentsResponse = await request(app)
+      .get('/api/v1/admin/departments')
+      .set('Cookie', [adminCookie]);
+    expectSanitizedServerError(departmentsResponse, departmentsError);
+    departmentsSpy.mockRestore();
+
+    const categoriesError = 'private category datastore detail';
+    const categoriesSpy = vi
+      .spyOn(adminService, 'listCategories')
+      .mockRejectedValueOnce(new Error(categoriesError));
+    const categoriesResponse = await request(app)
+      .get('/api/v1/admin/categories')
+      .set('Cookie', [adminCookie]);
+    expectSanitizedServerError(categoriesResponse, categoriesError);
+    categoriesSpy.mockRestore();
   });
 });
