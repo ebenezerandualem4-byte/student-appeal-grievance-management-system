@@ -16,8 +16,8 @@ export function AuthPageLayout({
 }: AuthPageLayoutProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f1f5f9] p-3 font-sans sm:p-6 lg:p-8">
-      <div className="mx-auto grid min-h-[min(760px,calc(100vh-4rem))] w-full max-w-[1440px] overflow-hidden border border-slate-200 bg-white shadow-[0_10px_30px_rgba(0,0,0,0.28)] lg:grid-cols-[1.06fr_0.94fr]">
-        <aside className="relative hidden min-h-[640px] overflow-hidden bg-[#eaf3fa] text-[#10243b] lg:flex lg:flex-col lg:justify-between">
+      <div className="mx-auto grid min-h-[min(760px,calc(100vh-4rem))] w-full max-w-[1440px] overflow-hidden border border-slate-200 bg-white shadow-[0_10px_30px_rgba(0,0,0,0.28)] xl:grid-cols-[1.06fr_0.94fr]">
+        <aside className="relative hidden min-h-[640px] overflow-hidden bg-[#eaf3fa] text-[#10243b] xl:flex xl:flex-col xl:justify-between">
           <div
             className="absolute inset-0 bg-[radial-gradient(ellipse_at_68%_18%,rgba(59,130,246,0.12),transparent_35%),radial-gradient(ellipse_at_20%_75%,rgba(16,185,129,0.1),transparent_42%),linear-gradient(145deg,#f8fbff_0%,#edf5fb_55%,#e7f0f7_100%)]"
             aria-hidden="true"
