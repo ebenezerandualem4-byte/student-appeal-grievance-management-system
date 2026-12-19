@@ -8,7 +8,10 @@ import { AuthPageLayout } from '@/components/auth/AuthPageLayout';
 import { FormShell } from '@/components/forms/FormShell';
 import { Alert, Button, Input, Select } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
-import { ApiClientError } from '@/lib/apiClient';
+import {
+  ApiClientError,
+  getUserFacingApiError,
+} from '@/lib/apiClient';
 import {
   getDashboardPathForRole,
   getDepartments,
@@ -34,12 +37,18 @@ function getRegistrationErrorMessage(error: ApiClientError): string {
   switch (error.code) {
     case 'INVALID_DEPARTMENT':
       return 'The selected department is no longer active. Please choose an active department and try again.';
+
     case 'DUPLICATE_ACCOUNT':
       return 'An account with this email address or student ID already exists. Try signing in instead.';
+
     case 'NETWORK_ERROR':
-      return 'The registration service could not be reached. Confirm that the backend is running at http://localhost:5000 and try again.';
+      return 'The registration service could not be reached. Check your connection and try again.';
+
     default:
-      return error.message || 'Registration could not be completed. Please review your details and try again.';
+      return getUserFacingApiError(
+        error,
+        'Registration could not be completed. Please review your details and try again.',
+      );
   }
 }
 
@@ -77,14 +86,18 @@ export default function RegisterPage() {
       .then((response) => {
         if (isCurrent) setDepartments(response.data);
       })
-      .catch((error: unknown) => {
-        if (!isCurrent) return;
-        setDepartmentLoadError(
-          error instanceof ApiClientError
-            ? error.message
-            : 'Could not load active departments. Please try again.',
-        );
-      })
+     .catch((error: unknown) => {
+  if (!isCurrent) return;
+
+  setDepartmentLoadError(
+    error instanceof ApiClientError
+      ? getUserFacingApiError(
+          error,
+          'Could not load active departments. Please try again.',
+        )
+      : 'Could not load active departments. Please try again.',
+  );
+})
       .finally(() => {
         if (isCurrent) setIsLoadingDepartments(false);
       });

@@ -1,7 +1,21 @@
 import type { Metadata } from 'next';
+import { EB_Garamond, Lato } from 'next/font/google';
 import { AppShell } from '@/components/layout/AppShell';
 import { AuthProvider } from '@/hooks/useAuth';
 import './globals.css';
+
+const lato = Lato({
+  weight: ['400', '700', '900'],
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-lato',
+});
+
+const ebGaramond = EB_Garamond({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-eb-garamond',
+});
 
 export const metadata: Metadata = {
   title: 'DBU SAGMS — Student Appeal & Grievance Management System',
@@ -21,7 +35,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${lato.variable} ${ebGaramond.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

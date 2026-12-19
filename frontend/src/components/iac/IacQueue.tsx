@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Eye, RefreshCw, Search } from 'lucide-react';
@@ -55,9 +57,7 @@ export function IacQueue() {
       .catch((loadError: unknown) => {
         if (!active) return;
         setError(
-          loadError instanceof Error
-            ? loadError.message
-            : 'The committee queue could not be loaded.',
+          getUserFacingApiError(loadError, 'The committee queue could not be loaded.'),
         );
       })
       .finally(() => {

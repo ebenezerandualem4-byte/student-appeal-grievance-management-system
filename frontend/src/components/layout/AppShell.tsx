@@ -4,40 +4,23 @@ import React, { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { TopInfoBar } from '@/components/layout/TopInfoBar';
-import { DbuLogo } from '@/components/ui/DbuLogo';
 import { useAuth } from '@/hooks/useAuth';
 
 const AUTH_PATHS = ['/login', '/register'];
 
-function Footer() {
-  return (
-    <footer className="min-h-16 border-t border-white/10 bg-brand-header px-4 py-5 text-center text-xs text-on-brand/75 sm:px-6">
-      <div className="mx-auto flex min-h-6 max-w-screen-2xl flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
-        <DbuLogo compact className="h-8 w-10 opacity-90" />
-        <span>College of Computing · Debre Berhan University</span>
-        <span className="hidden text-on-brand/35 sm:inline" aria-hidden="true">|</span>
-        <span>Student Appeal &amp; Grievance Management System</span>
-      </div>
-    </footer>
-  );
-}
-
-/**
- * Application shell coordinating the top Navbar, responsive Sidebar, and main content.
- */
+/** Shared application frame for public and authenticated pages. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, isAuthenticated } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-
   const isAuthPage = AUTH_PATHS.some((route) => pathname.startsWith(route));
   const showSidebar = Boolean(isAuthenticated && user && !isAuthPage);
+  const sidebarOffset = showSidebar ? (isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64') : '';
 
   if (isAuthPage) {
     return (
-      <div className="min-h-screen bg-[#111827]">
+      <div className="min-h-screen bg-[#f1f5f9]">
         <main className="min-h-screen">{children}</main>
       </div>
     );
@@ -45,13 +28,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-page">
-      <TopInfoBar />
+      <a href="#main-content" className="sr-only z-[100] rounded-lg bg-surface px-4 py-3 text-slate-900 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus-visible:outline-2 focus-visible:outline-brand-600">
+        Skip to main content
+      </a>
       <Navbar
         showMenuButton={showSidebar}
         isMobileMenuOpen={isMobileMenuOpen}
         onToggleMobileMenu={() => setIsMobileMenuOpen((prev) => !prev)}
       />
-
       <div className="flex flex-1">
         {showSidebar && user && (
           <Sidebar
@@ -63,10 +47,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onCloseMobile={() => setIsMobileMenuOpen(false)}
           />
         )}
-
-        <main className="min-w-0 flex-1">{children}</main>
+        <main id="main-content" tabIndex={-1} className={`min-w-0 flex-1 transition-[margin-left] duration-200 print:ml-0 ${sidebarOffset} ${isAuthPage ? 'overflow-hidden' : ''}`}>
+          {children}
+        </main>
       </div>
-      <Footer />
     </div>
   );
 }

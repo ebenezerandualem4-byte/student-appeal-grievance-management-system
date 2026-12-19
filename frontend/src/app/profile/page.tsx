@@ -2,17 +2,26 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Lock } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Alert, Button, Input, LoadingScreen } from '@/components/ui';
+import { Alert, Button, Input, LoadingScreen, StatusBadge } from '@/components/ui';
 import { FormShell } from '@/components/forms/FormShell';
 import { useAuth } from '@/hooks/useAuth';
-import { ApiClientError } from '@/lib/apiClient';
+import { ApiClientError, getUserFacingApiError } from '@/lib/apiClient';
 import {
+  getDashboardPathForRole,
   getRoleDisplayName,
   getStudentProfile,
   updateStudentProfile,
 } from '@/lib/auth';
 import type { StudentProfile } from '@/types/auth';
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'S';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -50,9 +59,7 @@ export default function ProfilePage() {
       .catch((error: unknown) => {
         if (!isCurrent) return;
         setPageError(
-          error instanceof ApiClientError
-            ? error.message
-            : 'Could not load your profile. Please try again.',
+          getUserFacingApiError(error, 'Could not load your profile. Please try again.'),
         );
       })
       .finally(() => {
@@ -68,13 +75,25 @@ export default function ProfilePage() {
     return <LoadingScreen fullPage message="Loading your profile..." />;
   }
 
+  const trimmedName = fullName.trim();
+  const isDirty = isStudent
+    ? Boolean(profile && trimmedName !== profile.fullName)
+    : false;
+
+  const handleDiscard = () => {
+    if (!profile) return;
+    setFullName(profile.fullName);
+    setFieldErrors({});
+    setPageError(null);
+    setSuccessMessage(null);
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFieldErrors({});
     setPageError(null);
     setSuccessMessage(null);
 
-    const trimmedName = fullName.trim();
     if (trimmedName.length < 2) {
       setFieldErrors({ fullName: 'Full name must be at least 2 characters.' });
       return;
@@ -84,7 +103,6 @@ export default function ProfilePage() {
     if (trimmedName !== profile?.fullName) update.fullName = trimmedName;
 
     if (Object.keys(update).length === 0) {
-      setSuccessMessage('There are no profile changes to save.');
       return;
     }
 
@@ -106,23 +124,39 @@ export default function ProfilePage() {
     } catch (error) {
       if (error instanceof ApiClientError) {
         const backendErrors = error.getFieldErrors();
-        setFieldErrors(
-          backendErrors.fullName
-            ? { fullName: backendErrors.fullName }
-            : {},
+        const fullNameError = backendErrors.fullName;
+        setFieldErrors(fullNameError ? { fullName: fullNameError } : {});
+        setPageError(
+          fullNameError
+            ? null
+            : getUserFacingApiError(
+                error,
+                'Your profile could not be updated. Please try again.',
+              ),
         );
-        setPageError(backendErrors.fullName ? null : error.message);
       } else {
-        setPageError('Could not update your profile. Please try again.');
+        setPageError(
+          getUserFacingApiError(
+            error,
+            'Your profile could not be updated. Please try again.',
+          ),
+        );
       }
     } finally {
       setIsSaving(false);
     }
   };
 
+  const displayName = profile?.fullName ?? user.fullName;
+  const displayEmail = profile?.email ?? user.email;
+
   return (
     <PageContainer
       maxWidth="md"
+      breadcrumbs={[
+        { label: 'Dashboard', href: getDashboardPathForRole(user.role) },
+        { label: 'Profile' },
+      ]}
       title="My Profile"
       description="View and manage your account details."
     >
@@ -136,6 +170,29 @@ export default function ProfilePage() {
           {pageError}
         </Alert>
       )}
+
+      {/* Account Summary Header */}
+      <div className="mb-5 flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-xs sm:p-6">
+        <span
+          aria-hidden="true"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-action font-display text-xl font-bold text-on-brand shadow-xs"
+        >
+          {getInitials(displayName)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-display text-xl font-bold text-slate-900">
+            {displayName}
+          </h2>
+          <p className="truncate text-sm text-slate-600">{displayEmail}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status="ROLE" label={getRoleDisplayName(user.role)} tone="info" showDot={false} />
+          <StatusBadge
+            status={user.accountStatus}
+            tone={user.accountStatus === 'ACTIVE' ? 'success' : 'neutral'}
+          />
+        </div>
+      </div>
 
       {isStudent ? (
         <div className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-7">
@@ -153,22 +210,35 @@ export default function ProfilePage() {
               onChange={(event) => {
                 setFullName(event.target.value);
                 setFieldErrors((current) => ({ ...current, fullName: undefined }));
+                setSuccessMessage(null);
               }}
               error={fieldErrors.fullName}
               disabled={isSaving}
             />
-            <Input
-              label="University Email"
-              name="email"
-              value={profile?.email ?? user.email}
-              readOnly
-            />
-            <Input
-              label="Student ID Number"
-              name="studentIdNumber"
-              value={profile?.studentIdNumber ?? ''}
-              readOnly
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="University Email"
+                name="email"
+                value={displayEmail}
+                readOnly
+                hint="Managed by the university. Contact support to request a change."
+                className="bg-page/70 text-slate-600"
+              />
+              <Input
+                label="Student ID Number"
+                name="studentIdNumber"
+                value={profile?.studentIdNumber ?? 'Not provided'}
+                readOnly
+                hint="Verified university identifier (read-only)."
+                className="bg-page/70 font-mono text-slate-600"
+              />
+            </div>
+
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Email and Student ID are locked to protect the integrity of your appeal records.
+            </p>
+
             <Input
               label="Department"
               name="department"
@@ -178,32 +248,43 @@ export default function ProfilePage() {
               }
               readOnly
               hint="Department changes require administrator assistance."
+              className="bg-page/70 text-slate-600"
             />
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={isSaving}
-              loadingText="Saving..."
-            >
-              Save Changes
-            </Button>
+
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5">
+              {isDirty && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleDiscard}
+                  disabled={isSaving}
+                >
+                  Discard changes
+                </Button>
+              )}
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!isDirty}
+                isLoading={isSaving}
+                loadingText="Saving..."
+              >
+                Save Changes
+              </Button>
+            </div>
           </FormShell>
         </div>
       ) : (
         <div className="grid gap-4 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:grid-cols-2 sm:p-7">
-          <Input label="Full Name" name="fullName" value={user.fullName} readOnly />
-          <Input label="University Email" name="email" value={user.email} readOnly />
-          <Input
-            label="Role"
-            name="role"
-            value={getRoleDisplayName(user.role)}
-            readOnly
-          />
+          <Input label="Full Name" name="fullName" value={user.fullName} readOnly className="bg-page/70" />
+          <Input label="University Email" name="email" value={user.email} readOnly className="bg-page/70" />
+          <Input label="Role" name="role" value={getRoleDisplayName(user.role)} readOnly className="bg-page/70" />
           <Input
             label="Department ID"
             name="departmentId"
             value={user.departmentId ?? 'Not assigned'}
             readOnly
+            className="bg-page/70"
           />
           <p className="text-sm text-slate-600 sm:col-span-2">
             Profile editing is currently available for student accounts.

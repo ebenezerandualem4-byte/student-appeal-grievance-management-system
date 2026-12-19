@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Eye, RefreshCw, Search } from 'lucide-react';
@@ -101,9 +103,7 @@ export function AuthorityQueue() {
       .catch((loadError: unknown) => {
         if (!active) return;
         setError(
-          loadError instanceof Error
-            ? loadError.message
-            : 'The authority queue could not be loaded.',
+          getUserFacingApiError(loadError, 'The authority queue could not be loaded.'),
         );
       })
       .finally(() => {

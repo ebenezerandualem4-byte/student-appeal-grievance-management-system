@@ -8,7 +8,10 @@ import { AuthPageLayout } from '@/components/auth/AuthPageLayout';
 import { FormShell } from '@/components/forms/FormShell';
 import { Button, Input, LoadingScreen } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
-import { ApiClientError } from '@/lib/apiClient';
+import {
+  ApiClientError,
+  getUserFacingApiError,
+} from '@/lib/apiClient';
 import { getDashboardPathForRole, loginUser } from '@/lib/auth';
 import { FieldErrors, validateLoginForm } from '@/lib/validators/auth';
 import type { LoginPayload, UserSummary } from '@/types/auth';
@@ -85,13 +88,22 @@ function LoginFormContent() {
 
       router.replace(targetPath);
       router.refresh();
-    } catch (error) {
+       } catch (error) {
       if (error instanceof ApiClientError) {
         const backendFieldErrors = error.getFieldErrors();
+
         if (Object.keys(backendFieldErrors).length > 0) {
-          setFieldErrors(backendFieldErrors as FieldErrors<keyof LoginPayload>);
+          setFieldErrors(
+            backendFieldErrors as FieldErrors<keyof LoginPayload>,
+          );
         }
-        setServerError(error.message);
+
+        setServerError(
+          getUserFacingApiError(
+            error,
+            'Sign-in could not be completed. Please check your details and try again.',
+          ),
+        );
       } else {
         setServerError('An unexpected error occurred while signing in.');
       }

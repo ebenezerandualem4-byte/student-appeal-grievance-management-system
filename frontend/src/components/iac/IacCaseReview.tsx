@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,6 +15,7 @@ import {
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Alert, Button, Modal, PageLoadingSkeleton } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
+import { getDashboardPathForRole } from '@/lib/auth';
 import { ApiClientError } from '@/lib/apiClient';
 import {
   createIacInvestigationReport,
@@ -104,7 +107,7 @@ function ReportForm({
           setFieldErrors(backendErrors);
           return;
         }
-        onError(error.message);
+        onError(getUserFacingApiError(error, 'The report could not be saved. Please try again.'));
       } else {
         onError('The report could not be saved. Please try again.');
       }
@@ -200,6 +203,12 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
   const [forwardOpen, setForwardOpen] = useState(false);
   const [isForwarding, setIsForwarding] = useState(false);
 
+  const breadcrumbs = [
+    { label: 'Dashboard', href: user ? getDashboardPathForRole(user.role) : '/iac' },
+    { label: 'Case Queue', href: '/iac/cases' },
+    { label: review?.caseDetail.caseNumber ?? 'Case' },
+  ];
+
   useEffect(() => {
     let active = true;
     setIsLoading(true);
@@ -214,9 +223,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
           loadError instanceof ApiClientError &&
           (loadError.status === 403 || loadError.status === 404)
             ? 'This case is unavailable or is no longer assigned to the committee.'
-            : loadError instanceof Error
-              ? loadError.message
-              : 'The case could not be loaded.';
+            : getUserFacingApiError(loadError, 'The case could not be loaded.');
         setError(message);
       })
       .finally(() => {
@@ -249,9 +256,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
         variant: 'error',
         title: 'Evidence unavailable',
         message:
-          downloadError instanceof Error
-            ? downloadError.message
-            : 'A secure evidence download could not be started.',
+          getUserFacingApiError(downloadError, 'A secure evidence download could not be started.'),
       });
     } finally {
       setDownloadingId(null);
@@ -288,9 +293,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
         variant: 'error',
         title: 'Could not forward case',
         message:
-          forwardError instanceof Error
-            ? forwardError.message
-            : 'The case could not be forwarded. Please try again.',
+          getUserFacingApiError(forwardError, 'The case could not be forwarded. Please try again.'),
       });
     } finally {
       setIsForwarding(false);
@@ -298,16 +301,16 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
   }
 
   if (isAuthLoading || !user || user.role !== 'INITIAL_APPEAL_COMMITTEE') {
-    return <PageLoadingSkeleton label="Verifying committee access" />;
+    return <PageContainer title="Case" breadcrumbs={breadcrumbs} maxWidth="2xl"><PageLoadingSkeleton label="Verifying committee access" /></PageContainer>;
   }
 
   if (isLoading && !review) {
-    return <PageLoadingSkeleton label="Loading case details" />;
+    return <PageContainer title="Case" breadcrumbs={breadcrumbs} maxWidth="2xl"><PageLoadingSkeleton label="Loading case details" /></PageContainer>;
   }
 
   if (error || !review) {
     return (
-      <PageContainer title="Case review" maxWidth="2xl">
+      <PageContainer title="Case review" breadcrumbs={breadcrumbs} maxWidth="2xl">
         <Alert variant="error" title="Case unavailable">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{error ?? 'The case could not be loaded.'}</span>
@@ -342,6 +345,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
 
   return (
     <PageContainer
+      breadcrumbs={breadcrumbs}
       title={caseDetail.caseNumber}
       description={`${caseDetail.category.name} · ${caseDetail.department.name}`}
       maxWidth="2xl"
@@ -384,9 +388,9 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
         </p>
       )}
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
         <div className="grid min-w-0 content-start gap-5">
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -406,7 +410,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
             </p>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <h2 className="font-display text-lg font-bold text-slate-900">
               Investigation reports
             </h2>
@@ -424,7 +428,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
                         {formatDateTime(report.reportDate)}
                       </p>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 break-all text-xs text-slate-500">
                       Prepared by account {report.preparedById}
                     </p>
                     <h3 className="mt-4 text-sm font-semibold text-slate-800">Summary</h3>
@@ -442,7 +446,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
           </section>
 
           {editable && (
-            <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
               <h2 className="font-display text-lg font-bold text-slate-900">
                 Prepare investigation report
               </h2>
@@ -472,7 +476,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
             </section>
           )}
 
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <History className="h-5 w-5 text-brand-600" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold text-slate-900">Case history</h2>
@@ -484,7 +488,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
                 {histories.map((history, index) => (
                   <li
                     key={history.id}
-                    className="relative grid grid-cols-[20px_1fr] gap-3 pb-5 last:pb-0"
+                    className="relative grid grid-cols-[20px_minmax(0,1fr)] gap-3 pb-5 last:pb-0"
                   >
                     {index < histories.length - 1 && (
                       <span
@@ -500,7 +504,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
                       <p className="text-sm font-semibold text-slate-800">
                         {history.activityDescription}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 break-all text-xs text-slate-500">
                         {formatStatus(history.newStatus)} · {formatDateTime(history.activityDate)}
                       </p>
                     </div>
@@ -511,8 +515,8 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
           </section>
         </div>
 
-        <aside className="grid min-w-0 content-start gap-5">
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+        <aside className="grid min-w-0 grid-cols-1 content-start gap-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <h2 className="font-display text-base font-bold text-slate-900">Case information</h2>
             <dl className="mt-4 grid gap-4 text-sm">
               <div>
@@ -547,7 +551,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
             </dl>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
             <h2 className="font-display text-base font-bold text-slate-900">
               Submitted evidence
             </h2>
@@ -556,20 +560,20 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
                 No supporting evidence documents are available.
               </p>
             ) : (
-              <div className="mt-3 grid gap-2">
+              <div className="mt-3 grid min-w-0 grid-cols-1 gap-2">
                 {evidenceDocuments.map((document) => (
                   <div
                     key={document.id}
-                    className="min-w-0 rounded-lg border border-slate-200 p-3"
+                    className="min-w-0 max-w-full overflow-hidden rounded-lg border border-slate-200 p-3"
                   >
                     <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800">
                       <FileText className="h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                      <span className="truncate">{document.fileName}</span>
+                      <span className="min-w-0 flex-1 break-all sm:truncate" title={document.fileName}>{document.fileName}</span>
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 break-all text-xs text-slate-500">
                       {document.mimeType} · {formatFileSize(document.fileSizeBytes)}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 break-all text-xs text-slate-500">
                       Uploaded {formatDateTime(document.uploadDate)}
                     </p>
                     <Button
@@ -591,7 +595,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
           </section>
 
           {caseDetail.decisions.length > 0 && (
-            <section className="rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface p-4 sm:p-5">
               <h2 className="font-display text-base font-bold text-slate-900">
                 Previous decisions
               </h2>
@@ -609,7 +613,7 @@ export function IacCaseReview({ caseId }: { caseId: string }) {
                     <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
                       {decision.description}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 break-all text-xs text-slate-500">
                       Authority: {formatStatus(decision.authorityLevel)}
                     </p>
                   </article>

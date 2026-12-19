@@ -1,5 +1,7 @@
 'use client';
 
+import { getUserFacingApiError } from '@/lib/apiClient';
+
 import { useState, type FormEvent } from 'react';
 import { Scale } from 'lucide-react';
 import { Alert, Button } from '@/components/ui';
@@ -122,9 +124,7 @@ export function CourtReferralPanel({
       await uploadCourtDocument(caseId, file);
       return null;
     } catch (error) {
-      return error instanceof Error
-        ? error.message
-        : 'The optional Court file could not be uploaded.';
+      return getUserFacingApiError(error, 'The optional Court file could not be uploaded.');
     }
   }
 
@@ -186,7 +186,7 @@ export function CourtReferralPanel({
         setFeedback({
           variant: 'error',
           title: 'Could not refer case to Court',
-          message: error.message,
+          message: getUserFacingApiError(error, 'The Court action could not be completed. Please try again.'),
         });
       } else {
         setFeedback({
@@ -253,7 +253,7 @@ export function CourtReferralPanel({
         setFeedback({
           variant: 'error',
           title: 'Could not record Court outcome',
-          message: error.message,
+          message: getUserFacingApiError(error, 'The Court action could not be completed. Please try again.'),
         });
       } else {
         setFeedback({
@@ -304,9 +304,7 @@ export function CourtReferralPanel({
         variant: 'error',
         title: 'Could not close case',
         message:
-          error instanceof Error
-            ? error.message
-            : 'The case could not be closed. Please try again.',
+          getUserFacingApiError(error, 'The case could not be closed. Please try again.'),
       });
     } finally {
       setIsClosing(false);

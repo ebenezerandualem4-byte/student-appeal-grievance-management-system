@@ -1,31 +1,37 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   FileCheck2,
   FileText,
-  Info,
+  Image as ImageIcon,
   Paperclip,
+  RotateCcw,
   ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { FormShell } from '@/components/forms/FormShell';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Alert, Button, LoadingScreen, Select } from '@/components/ui';
+import { Alert, Button, LoadingScreen, Modal, Select, StatusBadge } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
-import { ApiClientError } from '@/lib/apiClient';
+import { getDashboardPathForRole, getDepartments } from '@/lib/auth';
+import { ApiClientError, getUserFacingApiError } from '@/lib/apiClient';
+import { formatFileSize } from '@/lib/caseDisplay';
 import {
-  getGrievanceCategories,
   getCaseEvidenceDownloadUrl,
+  getGrievanceCategories,
   submitStudentCase,
   uploadCaseEvidence,
 } from '@/lib/cases';
-import { getDepartments } from '@/lib/auth';
 import type { Department } from '@/types/auth';
+import { MAX_EVIDENCE_FILES, validateEvidenceFiles } from '@/lib/validators/case';
 import type {
   CaseSubmissionPayload,
   GrievanceCategory,
@@ -35,14 +41,6 @@ import type {
 
 const MIN_DESCRIPTION_LENGTH = 20;
 const MAX_DESCRIPTION_LENGTH = 5000;
-const MAX_EVIDENCE_FILES = 5;
-const MAX_EVIDENCE_SIZE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_FILE_TYPES: Record<string, string> = {
-  pdf: 'application/pdf',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-};
 
 type FormField = keyof CaseSubmissionPayload;
 type FieldErrors = Partial<Record<FormField | 'evidence', string>>;
@@ -64,41 +62,27 @@ interface PreparedDownload {
   expiresInSeconds: number;
 }
 
+interface StoredDraft {
+  departmentId: string;
+  categoryId: string;
+  description: string;
+  updatedAt: string;
+}
+
+function getDraftStorageKey(userId: string): string {
+  return `sagms:case-draft:${userId}`;
+}
+
 function createIdempotencyKey(): string {
   const bytes = new Uint8Array(16);
   window.crypto.getRandomValues(bytes);
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function formatFileSize(size: number): string {
-  return size < 1024 * 1024
-    ? `${Math.max(1, Math.round(size / 1024))} KB`
-    : `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function validateEvidenceFiles(files: File[]): string | null {
-  if (files.length > MAX_EVIDENCE_FILES) {
-    return `Choose no more than ${MAX_EVIDENCE_FILES} evidence files.`;
-  }
-
-  for (const file of files) {
-    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-    const expectedMimeType = ALLOWED_FILE_TYPES[extension];
-
-    if (!expectedMimeType || (file.type && file.type !== expectedMimeType)) {
-      return 'Evidence must be a PDF, JPEG, or PNG file.';
-    }
-
-    if (file.size === 0) {
-      return `${file.name} is empty. Choose a different file.`;
-    }
-
-    if (file.size > MAX_EVIDENCE_SIZE_BYTES) {
-      return `${file.name} is larger than the 10 MB limit.`;
-    }
-  }
-
-  return null;
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+  return extension === 'jpg' || extension === 'jpeg' || extension === 'png';
 }
 
 function getUploadErrorMessage(error: unknown): string {
@@ -109,14 +93,24 @@ function getUploadErrorMessage(error: unknown): string {
   switch (error.code) {
     case 'FILE_TOO_LARGE':
       return 'This file exceeds the 10 MB limit.';
+    case 'EMPTY_FILE':
+      return 'This file is empty. Choose a different file.';
     case 'UNSUPPORTED_FILE_TYPE':
     case 'FILE_TYPE_MISMATCH':
     case 'INVALID_FILE_SIGNATURE':
+    case 'FILE_CONTENT_MISMATCH':
       return 'This file is not a valid PDF, JPEG, or PNG.';
     case 'ATTACHMENT_LIMIT_EXCEEDED':
       return 'The maximum of five evidence files has been reached.';
+    case 'FILE_REQUIRED':
+    case 'INVALID_FILE_METADATA':
+    case 'FILE_UPLOAD_ERROR':
+      return 'This file could not be uploaded. Check the file and try again.';
     default:
-      return error.message;
+      return getUserFacingApiError(
+        error,
+        'The upload could not be completed. Check your connection and retry.',
+      );
   }
 }
 
@@ -166,6 +160,33 @@ function getDownloadErrorMessage(error: unknown): string {
   }
 }
 
+function EvidenceFilePreview({ file }: { file: File }) {
+  const isImage = isImageFile(file);
+  const previewUrl = useMemo(() => (isImage ? URL.createObjectURL(file) : null), [file, isImage]);
+
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  if (previewUrl) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={previewUrl}
+        alt={`Preview of ${file.name}`}
+        className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
+      />
+    );
+  }
+
+  return (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+      <FileText className="h-5 w-5" aria-hidden="true" />
+    </span>
+  );
+}
+
 export default function NewCasePage() {
   const router = useRouter();
   const { user, isLoading: isAuthLoading } = useAuth();
@@ -177,6 +198,7 @@ export default function NewCasePage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [categories, setCategories] = useState<GrievanceCategory[]>([]);
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [referencesError, setReferencesError] = useState<string | null>(null);
@@ -184,21 +206,24 @@ export default function NewCasePage() {
   const [isLoadingReferences, setIsLoadingReferences] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [submittedCase, setSubmittedCase] = useState<SubmittedCase | null>(null);
   const [evidenceUploadTotal, setEvidenceUploadTotal] = useState(0);
   const [uploadedEvidence, setUploadedEvidence] = useState<UploadedEvidence[]>([]);
   const [failedUploads, setFailedUploads] = useState<FailedUpload[]>([]);
-  const [uploadProgress, setUploadProgress] =
-    useState<EvidenceUploadProgress | null>(null);
-  const [downloadingDocumentId, setDownloadingDocumentId] = useState<string | null>(
-    null,
-  );
-  const [preparedDownload, setPreparedDownload] =
-    useState<PreparedDownload | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<EvidenceUploadProgress | null>(null);
+  const [downloadingDocumentId, setDownloadingDocumentId] = useState<string | null>(null);
+  const [preparedDownload, setPreparedDownload] = useState<PreparedDownload | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  const [copiedCaseNumber, setCopiedCaseNumber] = useState(false);
   const submitLock = useRef(false);
   const uploadLock = useRef(false);
+  const draftHydrated = useRef(false);
+  const departmentPrefilled = useRef(false);
   const idempotencyKeys = useRef(new Map<string, string>());
+  const dragDepthRef = useRef(0);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -208,6 +233,60 @@ export default function NewCasePage() {
       router.replace('/dashboard');
     }
   }, [isAuthLoading, router, user]);
+
+  // Restore any saved draft once per user session.
+  useEffect(() => {
+    if (!user || user.role !== 'STUDENT' || draftHydrated.current) return;
+    draftHydrated.current = true;
+
+    try {
+      const raw = window.localStorage.getItem(getDraftStorageKey(user.id));
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<StoredDraft>;
+      if (parsed.departmentId || parsed.categoryId || parsed.description) {
+        setValues({
+          departmentId: typeof parsed.departmentId === 'string' ? parsed.departmentId : '',
+          categoryId: typeof parsed.categoryId === 'string' ? parsed.categoryId : '',
+          description: typeof parsed.description === 'string' ? parsed.description : '',
+        });
+        setDraftRestored(true);
+        if (typeof parsed.updatedAt === 'string') setDraftSavedAt(parsed.updatedAt);
+      }
+    } catch {
+      // Ignore corrupt localStorage entries.
+    }
+  }, [user]);
+
+  // Autosave draft to localStorage while composing.
+  useEffect(() => {
+    if (!user || user.role !== 'STUDENT' || !draftHydrated.current || submittedCase) return;
+
+    const hasContent = Boolean(values.departmentId || values.categoryId || values.description.trim());
+    const storageKey = getDraftStorageKey(user.id);
+
+    if (!hasContent) {
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {
+        // Ignore storage errors.
+      }
+      setDraftSavedAt(null);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      try {
+        const updatedAt = new Date().toISOString();
+        const draft: StoredDraft = { ...values, updatedAt };
+        window.localStorage.setItem(storageKey, JSON.stringify(draft));
+        setDraftSavedAt(updatedAt);
+      } catch {
+        // Ignore quota / privacy mode errors.
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [submittedCase, user, values]);
 
   useEffect(() => {
     if (!user || user.role !== 'STUDENT') return;
@@ -223,13 +302,27 @@ export default function NewCasePage() {
         if (!isCurrent) return;
         setDepartments(departmentResponse.data);
         setCategories(categoryResponse.data);
+
+        // Pre-select the student's own department when no draft/selection exists.
+        if (!departmentPrefilled.current && user.departmentId) {
+          const matchesActive = departmentResponse.data.some(
+            (department) => department.id === user.departmentId,
+          );
+          if (matchesActive) {
+            setValues((current) =>
+              current.departmentId ? current : { ...current, departmentId: user.departmentId ?? '' },
+            );
+          }
+          departmentPrefilled.current = true;
+        }
       })
       .catch((error: unknown) => {
         if (!isCurrent) return;
         setReferencesError(
-          error instanceof ApiClientError
-            ? error.message
-            : 'Could not load active departments and categories.',
+          getUserFacingApiError(
+            error,
+            'Could not load active departments and categories. Please try again.',
+          ),
         );
       })
       .finally(() => {
@@ -245,27 +338,48 @@ export default function NewCasePage() {
     return <LoadingScreen fullPage message="Verifying your student session..." />;
   }
 
+  const selectedDepartment = departments.find((d) => d.id === values.departmentId) ?? null;
+  const selectedCategory = categories.find((c) => c.id === values.categoryId) ?? null;
+  const remainingSlots = Math.max(0, MAX_EVIDENCE_FILES - evidenceFiles.length);
+
+  const clearDraftStorage = () => {
+    try {
+      window.localStorage.removeItem(getDraftStorageKey(user.id));
+    } catch {
+      // Ignore storage errors.
+    }
+    setDraftSavedAt(null);
+    setDraftRestored(false);
+  };
+
+  const handleDiscardDraft = () => {
+    clearDraftStorage();
+    setValues({
+      departmentId:
+        user.departmentId && departments.some((d) => d.id === user.departmentId)
+          ? user.departmentId
+          : '',
+      categoryId: '',
+      description: '',
+    });
+    setEvidenceFiles([]);
+    setFieldErrors({});
+    setServerError(null);
+  };
+
   const handleFieldChange =
     (field: FormField) =>
-    (
-      event: React.ChangeEvent<
-        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-      >,
-    ) => {
+    (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
       const value = event.target.value;
       setValues((current) => ({ ...current, [field]: value }));
       setFieldErrors((current) => ({ ...current, [field]: undefined }));
       setServerError(null);
     };
 
-  const handleEvidenceChange = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const files = Array.from(event.currentTarget.files ?? []);
-    event.currentTarget.value = '';
-    if (files.length === 0) return;
+  const addEvidenceFiles = (incomingFiles: File[]) => {
+    if (incomingFiles.length === 0) return;
 
-    const nextFiles = [...evidenceFiles, ...files];
+    const nextFiles = [...evidenceFiles, ...incomingFiles];
     const error = validateEvidenceFiles(nextFiles);
     if (error) {
       setFieldErrors((current) => ({ ...current, evidence: error }));
@@ -277,16 +391,50 @@ export default function NewCasePage() {
     setServerError(null);
   };
 
+  const handleEvidenceChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    addEvidenceFiles(files);
+  };
+
+  const handleDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isSubmitting || remainingSlots === 0) return;
+    dragDepthRef.current += 1;
+    setIsDraggingFiles(true);
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDraggingFiles(false);
+    }
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDraggingFiles(false);
+    if (isSubmitting) return;
+    const files = Array.from(event.dataTransfer.files ?? []);
+    addEvidenceFiles(files);
+  };
+
   const handleRemoveEvidence = (fileIndex: number) => {
     setEvidenceFiles((current) => current.filter((_, index) => index !== fileIndex));
     setFieldErrors((current) => ({ ...current, evidence: undefined }));
   };
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (submitLock.current || submittedCase) return;
-
-    setServerError(null);
+  const validateForm = (): { payload: CaseSubmissionPayload; isValid: boolean } => {
     const payload = {
       departmentId: values.departmentId,
       categoryId: values.categoryId,
@@ -310,7 +458,29 @@ export default function NewCasePage() {
     if (evidenceError) errors.evidence = evidenceError;
 
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    return { payload, isValid: Object.keys(errors).length === 0 };
+  };
+
+  const handleReviewSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitLock.current || submittedCase) return;
+    setServerError(null);
+    const { isValid } = validateForm();
+    if (isValid) {
+      setIsReviewModalOpen(true);
+    }
+  };
+
+  const handleConfirmSubmit = async () => {
+    if (submitLock.current || submittedCase) return;
+    const { payload, isValid } = validateForm();
+    if (!isValid) {
+      setIsReviewModalOpen(false);
+      return;
+    }
+
+    setIsReviewModalOpen(false);
+    setServerError(null);
 
     const requestFingerprint = JSON.stringify(payload);
     let idempotencyKey = idempotencyKeys.current.get(requestFingerprint);
@@ -325,6 +495,7 @@ export default function NewCasePage() {
     try {
       const response = await submitStudentCase(payload, idempotencyKey);
       setSubmittedCase(response.data);
+      clearDraftStorage();
       setEvidenceUploadTotal(evidenceFiles.length);
 
       if (evidenceFiles.length > 0) {
@@ -355,7 +526,7 @@ export default function NewCasePage() {
               ? 'That category is no longer available. Reload the choices and try again.'
               : error.code === 'NETWORK_ERROR'
                 ? 'The case service could not be reached. Check your connection and retry; your submission key will be reused safely.'
-                : error.message,
+                : getUserFacingApiError(error, 'Your case could not be submitted. Please try again. If the problem continues, contact support.'),
         );
       } else {
         setServerError(
@@ -417,9 +588,27 @@ export default function NewCasePage() {
     }
   };
 
+  const handleCopyCaseNumber = async (caseNumber: string) => {
+    try {
+      await navigator.clipboard.writeText(caseNumber);
+      setCopiedCaseNumber(true);
+      window.setTimeout(() => setCopiedCaseNumber(false), 2000);
+    } catch {
+      // Clipboard API may be unavailable in insecure contexts.
+    }
+  };
+
   const handleStartAnotherCase = () => {
     idempotencyKeys.current.clear();
-    setValues({ departmentId: '', categoryId: '', description: '' });
+    clearDraftStorage();
+    setValues({
+      departmentId:
+        user.departmentId && departments.some((d) => d.id === user.departmentId)
+          ? user.departmentId
+          : '',
+      categoryId: '',
+      description: '',
+    });
     setEvidenceFiles([]);
     setFieldErrors({});
     setServerError(null);
@@ -430,11 +619,17 @@ export default function NewCasePage() {
     setUploadProgress(null);
     setPreparedDownload(null);
     setDownloadError(null);
+    setCopiedCaseNumber(false);
   };
 
   return (
     <PageContainer
       maxWidth="xl"
+      breadcrumbs={[
+        { label: 'Dashboard', href: getDashboardPathForRole(user.role) },
+        { label: 'My Cases', href: '/cases' },
+        { label: 'Submit Appeal' },
+      ]}
       title="Submit an appeal or grievance"
       description="Tell us what happened. Your submission will be securely recorded and assigned a case number."
     >
@@ -443,19 +638,18 @@ export default function NewCasePage() {
           aria-live="polite"
           className="mx-auto max-w-3xl rounded-3xl border border-emerald-200 bg-surface p-6 shadow-sm sm:p-10"
         >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">
             <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="mt-5 text-center">
-            <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-[var(--status-success-fg)]">
               Submission received
             </p>
             <h2 className="mt-2 font-display text-3xl font-bold text-slate-900 sm:text-4xl">
               Your case is on record
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600">
-              Keep this case number for your records. Your appeal has been
-              submitted to the Initial Appeal Committee.
+              Keep this case number for your records. Your appeal has been submitted to the Initial Appeal Committee.
             </p>
           </div>
 
@@ -463,12 +657,32 @@ export default function NewCasePage() {
             <p className="text-xs font-bold uppercase tracking-wider text-brand-700">
               Case number
             </p>
-            <p className="mt-2 break-all font-mono text-2xl font-bold tracking-wide text-slate-900">
-              {submittedCase.caseNumber}
-            </p>
-            <p className="mt-2 text-sm text-slate-600">
-              Status: <span className="font-semibold">Submitted</span>
-            </p>
+            <div className="mt-2 flex items-center justify-center gap-2">
+              <p className="break-all font-mono text-2xl font-bold tracking-wide text-slate-900">
+                {submittedCase.caseNumber}
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleCopyCaseNumber(submittedCase.caseNumber)}
+                aria-label="Copy case number"
+                title={copiedCaseNumber ? 'Copied!' : 'Copy case number'}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-brand-200 bg-surface text-brand-700 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+              >
+                {copiedCaseNumber ? (
+                  <Check className="h-4 w-4 text-[var(--status-success-fg)]" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            {copiedCaseNumber && (
+              <p className="mt-1 text-xs font-semibold text-[var(--status-success-fg)]">
+                Copied to clipboard
+              </p>
+            )}
+            <div className="mt-3 flex justify-center">
+              <StatusBadge status={submittedCase.currentStatus || 'SUBMITTED'} />
+            </div>
           </div>
 
           {evidenceUploadTotal > 0 && (
@@ -480,9 +694,7 @@ export default function NewCasePage() {
                   className="rounded-xl border border-brand-200 bg-brand-50 p-4"
                 >
                   <div className="flex items-center justify-between gap-3 text-sm">
-                    <p className="font-semibold text-slate-800">
-                      Uploading evidence
-                    </p>
+                    <p className="font-semibold text-slate-800">Uploading evidence</p>
                     <p className="shrink-0 tabular-nums text-slate-600">
                       {uploadProgress.completed} of {uploadProgress.total} files
                     </p>
@@ -510,24 +722,19 @@ export default function NewCasePage() {
                 </div>
               ) : failedUploads.length === 0 ? (
                 <Alert variant="success" title="Evidence uploaded">
-                  {uploadedEvidence.length} of {evidenceUploadTotal} supporting
-                  file{evidenceUploadTotal === 1 ? '' : 's'} attached.
+                  {uploadedEvidence.length} of {evidenceUploadTotal} supporting file
+                  {evidenceUploadTotal === 1 ? '' : 's'} attached.
                 </Alert>
               ) : (
                 <Alert variant="warning" title="Case submitted; some files need attention">
                   <p>
-                    {uploadedEvidence.length} of {evidenceUploadTotal} supporting
-                    files uploaded. Your case is already recorded; retry these
-                    files without submitting the case again.
+                    {uploadedEvidence.length} of {evidenceUploadTotal} supporting files uploaded.
+                    Your case is already recorded; retry these files without submitting the case again.
                   </p>
                   <ul className="mt-3 space-y-2">
                     {failedUploads.map(({ file, message }) => (
-                      <li
-                        key={`${file.name}-${file.lastModified}`}
-                        className="break-words"
-                      >
-                        <span className="font-semibold">{file.name}:</span>{' '}
-                        {message}
+                      <li key={`${file.name}-${file.lastModified}`} className="min-w-0 break-all">
+                        <span className="font-semibold">{file.name}:</span> {message}
                       </li>
                     ))}
                   </ul>
@@ -543,23 +750,25 @@ export default function NewCasePage() {
                   </Button>
                 </Alert>
               )}
+
               {uploadedEvidence.length > 0 && (
-                <section className="mt-4 rounded-xl border border-slate-200 p-4">
-                  <h3 className="font-semibold text-slate-900">
-                    Attached evidence
-                  </h3>
+                <section className="mt-4 min-w-0 overflow-hidden rounded-xl border border-slate-200 p-4">
+                  <h3 className="font-semibold text-slate-900">Attached evidence</h3>
                   <ul className="mt-3 space-y-2">
                     {uploadedEvidence.map((document) => (
                       <li
                         key={document.id}
-                        className="flex min-w-0 flex-col gap-3 rounded-lg bg-page/70 p-3 sm:flex-row sm:items-center"
+                        className="flex min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-lg bg-page/70 p-3 sm:flex-row sm:items-center"
                       >
                         <FileCheck2
                           className="hidden h-4 w-4 shrink-0 text-brand-700 sm:block"
                           aria-hidden="true"
                         />
-                        <div className="min-w-0 flex-1">
-                          <p className="break-all text-sm font-medium text-slate-800">
+                        <div className="min-w-0 flex-1 overflow-hidden">
+                          <p
+                            className="break-all text-sm font-medium text-slate-800 sm:truncate"
+                            title={document.fileName}
+                          >
                             {document.fileName}
                           </p>
                           <p className="mt-0.5 text-xs text-slate-500">
@@ -598,11 +807,7 @@ export default function NewCasePage() {
                     ))}
                   </ul>
                   {downloadError && (
-                    <Alert
-                      variant="error"
-                      title="Could not open evidence"
-                      className="mt-3"
-                    >
+                    <Alert variant="error" title="Could not open evidence" className="mt-3">
                       {downloadError}
                     </Alert>
                   )}
@@ -612,8 +817,15 @@ export default function NewCasePage() {
           )}
 
           <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link
+              href={`/cases/${submittedCase.id}`}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-action px-5 text-sm font-semibold text-on-brand shadow-sm transition-colors hover:bg-brand-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            >
+              Track this case
+            </Link>
             <Button
               type="button"
+              variant="outline"
               onClick={() => router.push('/dashboard')}
               disabled={isSubmitting || isUploadingEvidence}
             >
@@ -621,7 +833,7 @@ export default function NewCasePage() {
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={handleStartAnotherCase}
               disabled={isSubmitting || isUploadingEvidence}
             >
@@ -630,20 +842,36 @@ export default function NewCasePage() {
           </div>
         </section>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,0.75fr)]">
+        <div className="mx-auto max-w-3xl">
           <section className="min-w-0 rounded-3xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-8">
-            <div className="mb-6 flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
-                <FileText className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="font-display text-xl font-bold text-slate-900">
-                  Case information
-                </h2>
-                <p className="mt-1 text-sm leading-5 text-slate-600">
-                  Fields marked with an asterisk are required.
-                </p>
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+                  <FileText className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="font-display text-xl font-bold text-slate-900">
+                    Case information
+                  </h2>
+                  <p className="mt-1 text-sm leading-5 text-slate-600">
+                    Fields marked with an asterisk are required.
+                  </p>
+                </div>
               </div>
+
+              {draftSavedAt && (
+                <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-page px-3 py-1 text-xs text-slate-600">
+                  <span>{draftRestored ? 'Draft restored' : 'Draft saved locally'}</span>
+                  <button
+                    type="button"
+                    onClick={handleDiscardDraft}
+                    className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:text-brand-800"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    Clear
+                  </button>
+                </div>
+              )}
             </div>
 
             {referencesError && (
@@ -654,9 +882,7 @@ export default function NewCasePage() {
                   variant="outline"
                   size="sm"
                   className="mt-3"
-                  onClick={() =>
-                    setReferenceLoadAttempt((attempt) => attempt + 1)
-                  }
+                  onClick={() => setReferenceLoadAttempt((attempt) => attempt + 1)}
                 >
                   Retry loading choices
                 </Button>
@@ -665,7 +891,7 @@ export default function NewCasePage() {
 
             <FormShell
               className="mt-6"
-              onSubmit={handleSubmit}
+              onSubmit={handleReviewSubmit}
               serverError={serverError}
               onDismissError={() => setServerError(null)}
             >
@@ -687,6 +913,11 @@ export default function NewCasePage() {
                 value={values.departmentId}
                 onChange={handleFieldChange('departmentId')}
                 error={fieldErrors.departmentId}
+                hint={
+                  user.departmentId && values.departmentId === user.departmentId
+                    ? 'Pre-selected from your student profile.'
+                    : undefined
+                }
                 disabled={
                   isSubmitting ||
                   isLoadingReferences ||
@@ -713,6 +944,7 @@ export default function NewCasePage() {
                 value={values.categoryId}
                 onChange={handleFieldChange('categoryId')}
                 error={fieldErrors.categoryId}
+                hint={selectedCategory?.description ?? undefined}
                 disabled={
                   isSubmitting ||
                   isLoadingReferences ||
@@ -722,10 +954,7 @@ export default function NewCasePage() {
               />
 
               <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="case-description"
-                  className="text-sm font-semibold text-slate-700"
-                >
+                <label htmlFor="case-description" className="text-sm font-semibold text-slate-700">
                   Describe your appeal or grievance
                   <span className="ml-1 text-red-600" aria-hidden="true">
                     *
@@ -743,9 +972,7 @@ export default function NewCasePage() {
                   disabled={isSubmitting}
                   aria-invalid={Boolean(fieldErrors.description)}
                   aria-describedby={
-                    fieldErrors.description
-                      ? 'case-description-error'
-                      : 'case-description-hint'
+                    fieldErrors.description ? 'case-description-error' : 'case-description-hint'
                   }
                   placeholder="Explain what happened, when it occurred, and how it affected you. Include the details needed to review your case."
                   className={`w-full resize-y rounded-xl border bg-surface px-3.5 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 ${
@@ -755,21 +982,13 @@ export default function NewCasePage() {
                   }`}
                 />
                 {fieldErrors.description ? (
-                  <p
-                    id="case-description-error"
-                    role="alert"
-                    className="text-xs font-medium text-red-600"
-                  >
+                  <p id="case-description-error" role="alert" className="text-xs font-medium text-red-600">
                     {fieldErrors.description}
                   </p>
                 ) : (
-                  <p
-                    id="case-description-hint"
-                    className="flex justify-between gap-3 text-xs text-slate-500"
-                  >
+                  <p id="case-description-hint" className="flex justify-between gap-3 text-xs text-slate-500">
                     <span>
-                      Include relevant facts; avoid passwords or unrelated
-                      sensitive information.
+                      Include relevant facts; avoid passwords or unrelated sensitive information.
                     </span>
                     <span className="shrink-0 tabular-nums">
                       {values.description.length}/{MAX_DESCRIPTION_LENGTH}
@@ -779,29 +998,49 @@ export default function NewCasePage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <label
-                  htmlFor="case-evidence"
-                  className="text-sm font-semibold text-slate-700"
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="case-evidence" className="text-sm font-semibold text-slate-700">
+                    Supporting evidence <span className="font-normal text-slate-500">(optional)</span>
+                  </label>
+                  <span className="text-xs font-medium tabular-nums text-slate-500">
+                    {evidenceFiles.length} / {MAX_EVIDENCE_FILES} files
+                  </span>
+                </div>
+
+                <div
+                  onDragEnter={handleDragEnter}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  className={`rounded-2xl border-2 border-dashed p-4 transition-colors sm:p-5 ${
+                    isDraggingFiles
+                      ? 'border-brand-500 bg-brand-50'
+                      : 'border-slate-300 bg-page/70'
+                  }`}
                 >
-                  Supporting evidence <span className="font-normal text-slate-500">(optional)</span>
-                </label>
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-page/70 p-4 sm:p-5">
                   <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-700 shadow-xs">
                       <Upload className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-slate-800">
-                        Add documents or images that support your case
+                        {isDraggingFiles
+                          ? 'Drop your files here'
+                          : 'Drag & drop files or choose from your device'}
                       </p>
                       <p className="mt-1 text-xs leading-5 text-slate-500">
-                        PDF, JPEG, or PNG · up to 10 MB each · maximum five files
+                        PDF, JPEG, or PNG · up to 10 MB each ·{' '}
+                        {remainingSlots > 0
+                          ? `${remainingSlots} slot${remainingSlots === 1 ? '' : 's'} remaining`
+                          : 'Maximum reached'}
                       </p>
                     </div>
                     <label
                       htmlFor="case-evidence"
                       className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-surface px-3.5 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-300 hover:bg-brand-50 ${
-                        isSubmitting ? 'pointer-events-none opacity-60' : ''
+                        isSubmitting || remainingSlots === 0
+                          ? 'pointer-events-none opacity-60'
+                          : ''
                       }`}
                     >
                       <Paperclip className="h-4 w-4" aria-hidden="true" />
@@ -815,39 +1054,42 @@ export default function NewCasePage() {
                     multiple
                     accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                     onChange={handleEvidenceChange}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || remainingSlots === 0}
                     className="sr-only"
-                    aria-describedby={
-                      fieldErrors.evidence ? 'case-evidence-error' : undefined
-                    }
+                    aria-describedby={fieldErrors.evidence ? 'case-evidence-error' : undefined}
                   />
                 </div>
+
                 {fieldErrors.evidence && (
-                  <p
-                    id="case-evidence-error"
-                    role="alert"
-                    className="text-xs font-medium text-red-600"
-                  >
+                  <p id="case-evidence-error" role="alert" className="break-words text-xs font-medium text-red-600">
                     {fieldErrors.evidence}
                   </p>
                 )}
+
                 {evidenceFiles.length > 0 && (
-                  <ul className="space-y-2" aria-label="Selected evidence files">
+                  <ul className="min-w-0 space-y-2" aria-label="Selected evidence files">
                     {evidenceFiles.map((file, index) => (
                       <li
                         key={`${file.name}-${file.lastModified}-${index}`}
-                        className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 px-3 py-2"
+                        className="flex min-w-0 max-w-full items-center gap-3 overflow-hidden rounded-xl border border-slate-200 bg-surface px-3 py-2"
                       >
-                        <FileCheck2
-                          className="h-4 w-4 shrink-0 text-brand-700"
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1 break-all text-sm text-slate-700">
-                          {file.name}
-                          <span className="ml-2 text-xs text-slate-500">
+                        <EvidenceFilePreview file={file} />
+                        <div className="min-w-0 flex-1 overflow-hidden">
+                          <p
+                            className="break-all text-sm font-medium text-slate-800 sm:truncate"
+                            title={file.name}
+                          >
+                            {file.name}
+                          </p>
+                          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                            {isImageFile(file) ? (
+                              <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
                             {formatFileSize(file.size)}
-                          </span>
-                        </span>
+                          </p>
+                        </div>
                         <button
                           type="button"
                           onClick={() => handleRemoveEvidence(index)}
@@ -866,7 +1108,7 @@ export default function NewCasePage() {
               <div className="mt-2 flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="flex items-start gap-2 text-xs leading-5 text-slate-500">
                   <ShieldCheck
-                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-success-fg)]"
                     aria-hidden="true"
                   />
                   Your student identity is verified by your signed-in session.
@@ -875,9 +1117,7 @@ export default function NewCasePage() {
                   type="submit"
                   size="lg"
                   isLoading={isSubmitting}
-                  loadingText={
-                    isUploadingEvidence ? 'Uploading evidence...' : 'Submitting...'
-                  }
+                  loadingText={isUploadingEvidence ? 'Uploading evidence...' : 'Submitting...'}
                   disabled={
                     isLoadingReferences ||
                     Boolean(referencesError) ||
@@ -885,44 +1125,99 @@ export default function NewCasePage() {
                     categories.length === 0
                   }
                 >
-                  Submit case
+                  Review &amp; submit
                 </Button>
               </div>
             </FormShell>
           </section>
 
-          <aside className="flex flex-col gap-4">
-            <section className="rounded-3xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-6">
-              <div className="flex items-center gap-2 text-brand-700">
-                <Info className="h-5 w-5" aria-hidden="true" />
-                <h2 className="font-display text-lg font-bold text-slate-900">
-                  Before you submit
-                </h2>
+          <Modal
+            isOpen={isReviewModalOpen}
+            onClose={() => setIsReviewModalOpen(false)}
+            size="lg"
+            title="Review your submission"
+            description="Confirm these details before recording your appeal. You will receive a case number immediately after submitting."
+            footer={
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsReviewModalOpen(false)}
+                  disabled={isSubmitting}
+                >
+                  Edit details
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => void handleConfirmSubmit()}
+                  isLoading={isSubmitting}
+                  loadingText="Submitting..."
+                >
+                  Confirm &amp; submit
+                </Button>
+              </>
+            }
+          >
+            <dl className="space-y-4 text-sm">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-page/60 p-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Department
+                  </dt>
+                  <dd className="mt-1 font-semibold text-slate-900">
+                    {selectedDepartment?.name ?? '—'}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-page/60 p-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Category
+                  </dt>
+                  <dd className="mt-1 font-semibold text-slate-900">
+                    {selectedCategory?.name ?? '—'}
+                  </dd>
+                </div>
               </div>
-              <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-600">
-                <li>Choose the department and category that best fit your case.</li>
-                <li>Explain the issue clearly and include relevant dates or events.</li>
-                <li>Attach evidence if you have documents that support your account.</li>
-                <li>Save the case number shown after successful submission.</li>
-              </ul>
-            </section>
 
-            <section className="rounded-3xl border border-brand-200 bg-brand-50 p-5 sm:p-6">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-700">
-                  <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h2 className="font-display text-lg font-bold text-slate-900">
-                  What happens next?
-                </h2>
+              <div className="rounded-xl border border-slate-200 bg-page/60 p-3">
+                <dt className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Description
+                </dt>
+                <dd className="mt-1 max-h-44 overflow-y-auto whitespace-pre-wrap break-words leading-6 text-slate-800">
+                  {values.description.trim()}
+                </dd>
               </div>
-              <p className="mt-3 text-sm leading-6 text-slate-700">
-                The system records your case as submitted and routes it to the
-                Initial Appeal Committee. You will receive a confirmation with
-                your generated case number.
-              </p>
-            </section>
-          </aside>
+
+              <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-page/60 p-3">
+                <dt className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Attached evidence ({evidenceFiles.length})
+                </dt>
+                {evidenceFiles.length === 0 ? (
+                  <dd className="mt-1 text-slate-500">No files attached.</dd>
+                ) : (
+                  <dd className="mt-2 min-w-0">
+                    <ul className="min-w-0 space-y-1.5">
+                      {evidenceFiles.map((file, index) => (
+                        <li
+                          key={`${file.name}-${file.lastModified}-${index}`}
+                          className="flex min-w-0 max-w-full items-center justify-between gap-3 overflow-hidden text-slate-800"
+                        >
+                          <span
+                            className="min-w-0 flex-1 break-all font-medium sm:truncate"
+                            title={file.name}
+                          >
+                            {file.name}
+                          </span>
+                          <span className="shrink-0 text-xs text-slate-500">
+                            {formatFileSize(file.size)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                )}
+              </div>
+            </dl>
+          </Modal>
         </div>
       )}
     </PageContainer>
