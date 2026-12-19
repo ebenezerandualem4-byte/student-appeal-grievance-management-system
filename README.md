@@ -67,7 +67,7 @@ Run the unit and API integration suites (the same test command used in CI) from 
 npm test
 ```
 
-`npm test` runs Vitest under `tests/unit/` and `tests/integration/`. The separate `npm run test:db` and `npm run test:storage` scripts operate on a real local PostgreSQL test database named `sagms_test`; the storage suite also accesses Supabase Storage. They create and clean up test records and files. Only run them with dedicated disposable test resources and never point them at production.
+`npm test` runs Vitest under `tests/unit/` and `tests/integration/`. The separate `npm run test:db` and `npm run test:storage` scripts require `TEST_DATABASE_URL` to target PostgreSQL on `localhost` or `127.0.0.1` and the database named `sagms_test`; the storage suite also uses the configured Supabase project and Storage bucket. These suites create and clean up test records and files. Only run them with dedicated disposable test resources and never point them at production.
 
 Run static checks with:
 
