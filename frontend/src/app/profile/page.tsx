@@ -1,23 +1,20 @@
 'use client';
 
-import { getUserFacingApiError } from '@/lib/apiClient';
-
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Alert, Button, Input, LoadingScreen, Select, StatusBadge } from '@/components/ui';
+import { Alert, Button, Input, LoadingScreen, StatusBadge } from '@/components/ui';
 import { FormShell } from '@/components/forms/FormShell';
 import { useAuth } from '@/hooks/useAuth';
-import { ApiClientError } from '@/lib/apiClient';
+import { ApiClientError, getUserFacingApiError } from '@/lib/apiClient';
 import {
   getDashboardPathForRole,
-  getDepartments,
   getRoleDisplayName,
   getStudentProfile,
   updateStudentProfile,
 } from '@/lib/auth';
-import type { Department, StudentProfile } from '@/types/auth';
+import type { StudentProfile } from '@/types/auth';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -33,17 +30,10 @@ export default function ProfilePage() {
   const isStudent = user?.role === 'STUDENT';
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [fullName, setFullName] = useState('');
-  const [departmentId, setDepartmentId] = useState('');
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [fieldErrors, setFieldErrors] = useState<{
-    fullName?: string;
-    departmentId?: string;
-  }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ fullName?: string }>({});
   const [pageError, setPageError] = useState<string | null>(null);
-  const [departmentError, setDepartmentError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
-  const [isLoadingDepartments, setIsLoadingDepartments] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -59,14 +49,12 @@ export default function ProfilePage() {
     setIsLoadingProfile(true);
     setProfile(null);
     setFullName('');
-    setDepartmentId('');
     setPageError(null);
     getStudentProfile()
       .then((response) => {
         if (!isCurrent) return;
         setProfile(response.data);
         setFullName(response.data.fullName);
-        setDepartmentId(response.data.departmentId ?? '');
       })
       .catch((error: unknown) => {
         if (!isCurrent) return;
@@ -83,48 +71,18 @@ export default function ProfilePage() {
     };
   }, [userId, isStudent]);
 
-  useEffect(() => {
-    if (!userId || !isStudent) return;
-
-    let isCurrent = true;
-    setIsLoadingDepartments(true);
-    setDepartments([]);
-    setDepartmentError(null);
-    getDepartments()
-      .then((response) => {
-        if (isCurrent) setDepartments(response.data);
-      })
-      .catch((error: unknown) => {
-        if (!isCurrent) return;
-        setDepartmentError(
-          getUserFacingApiError(error, 'Could not load active departments. Please try again.'),
-        );
-      })
-      .finally(() => {
-        if (isCurrent) setIsLoadingDepartments(false);
-      });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [userId, isStudent]);
-
   if (isLoading || !user || (isStudent && isLoadingProfile)) {
     return <LoadingScreen fullPage message="Loading your profile..." />;
   }
 
   const trimmedName = fullName.trim();
   const isDirty = isStudent
-    ? Boolean(
-        profile &&
-          (trimmedName !== profile.fullName || departmentId !== (profile.departmentId ?? '')),
-      )
+    ? Boolean(profile && trimmedName !== profile.fullName)
     : false;
 
   const handleDiscard = () => {
     if (!profile) return;
     setFullName(profile.fullName);
-    setDepartmentId(profile.departmentId ?? '');
     setFieldErrors({});
     setPageError(null);
     setSuccessMessage(null);
@@ -141,17 +99,8 @@ export default function ProfilePage() {
       return;
     }
 
-    const update: { fullName?: string; departmentId?: string } = {};
+    const update: { fullName?: string } = {};
     if (trimmedName !== profile?.fullName) update.fullName = trimmedName;
-    if (departmentId !== (profile?.departmentId ?? '')) {
-      if (!departments.some((department) => department.id === departmentId)) {
-        setFieldErrors({
-          departmentId: 'Please choose an active department from the list.',
-        });
-        return;
-      }
-      update.departmentId = departmentId;
-    }
 
     if (Object.keys(update).length === 0) {
       return;
@@ -162,7 +111,6 @@ export default function ProfilePage() {
       const response = await updateStudentProfile(update);
       setProfile(response.data);
       setFullName(response.data.fullName);
-      setDepartmentId(response.data.departmentId ?? '');
       setUser((current) =>
         current
           ? {
@@ -176,19 +124,23 @@ export default function ProfilePage() {
     } catch (error) {
       if (error instanceof ApiClientError) {
         const backendErrors = error.getFieldErrors();
-        setFieldErrors(backendErrors);
-        if (error.code === 'INVALID_DEPARTMENT') {
-          setFieldErrors({
-            departmentId: 'The selected department is no longer active. Choose another.',
-          });
-        }
+        const fullNameError = backendErrors.fullName;
+        setFieldErrors(fullNameError ? { fullName: fullNameError } : {});
         setPageError(
-          Object.keys(backendErrors).length > 0 || error.code === 'INVALID_DEPARTMENT'
+          fullNameError
             ? null
-            : getUserFacingApiError(error, 'Your profile could not be updated. Please try again.'),
+            : getUserFacingApiError(
+                error,
+                'Your profile could not be updated. Please try again.',
+              ),
         );
       } else {
-        setPageError('Could not update your profile. Please try again.');
+        setPageError(
+          getUserFacingApiError(
+            error,
+            'Your profile could not be updated. Please try again.',
+          ),
+        );
       }
     } finally {
       setIsSaving(false);
@@ -263,7 +215,6 @@ export default function ProfilePage() {
               error={fieldErrors.fullName}
               disabled={isSaving}
             />
-
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 label="University Email"
@@ -288,58 +239,17 @@ export default function ProfilePage() {
               Email and Student ID are locked to protect the integrity of your appeal records.
             </p>
 
-            <Select
+            <Input
               label="Department"
-              name="departmentId"
-              value={departmentId}
-              onChange={(event) => {
-                setDepartmentId(event.target.value);
-                setFieldErrors((current) => ({ ...current, departmentId: undefined }));
-                setSuccessMessage(null);
-              }}
-              options={[
-                ...(profile?.departmentId &&
-                !departments.some((department) => department.id === profile.departmentId)
-                  ? [
-                      {
-                        value: profile.departmentId,
-                        label: `${profile.department?.name ?? 'Current department'} (inactive or unavailable)`,
-                        disabled: true,
-                      },
-                    ]
-                  : []),
-                ...departments.map((department) => ({
-                  value: department.id,
-                  label: department.name,
-                })),
-              ]}
-              placeholder={
-                isLoadingDepartments
-                  ? 'Loading departments...'
-                  : departments.length === 0
-                    ? 'No active departments available'
-                    : 'Select a department'
+              name="department"
+              value={
+                profile?.department?.name ??
+                (profile?.departmentId ? 'Department unavailable' : 'Not assigned')
               }
-              hint={
-                departments.length === 0 && !isLoadingDepartments
-                  ? 'Contact an administrator if your department should be available.'
-                  : 'Used as the default department when submitting a new appeal.'
-              }
-              error={fieldErrors.departmentId}
-              disabled={isSaving || isLoadingDepartments || Boolean(departmentError)}
+              readOnly
+              hint="Department changes require administrator assistance."
+              className="bg-page/70 text-slate-600"
             />
-
-            {departmentError && (
-              <Alert variant="error" title="Departments unavailable">
-                {departmentError}
-              </Alert>
-            )}
-
-            {!isLoadingDepartments && !departmentError && departments.length === 0 && (
-              <p className="text-sm text-slate-600">
-                No active departments are currently available. You can still update your name.
-              </p>
-            )}
 
             <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5">
               {isDirty && (

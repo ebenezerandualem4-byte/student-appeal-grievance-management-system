@@ -3,7 +3,7 @@ import type { LoginPayload, RegisterStudentPayload } from '@/types/auth';
 
 export type FieldErrors<T extends string> = Partial<Record<T, string>>;
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 const DBU_EMAIL_REGEX = /^[^\s@]+@dbu\.edu\.et$/i;
 const STUDENT_ID_REGEX = /^[A-Za-z0-9/-]{5,20}$/;
 const FULL_NAME_REGEX = /^[A-Za-z\s.'-]+$/;
@@ -60,7 +60,7 @@ export function validateRegisterForm(
     errors.fullName = 'Full name must be at most 100 characters.';
   } else if (!FULL_NAME_REGEX.test(fullName)) {
     errors.fullName =
-      'Use only letters, spaces, periods, apostrophes, and hyphens.';
+      'Full name may only contain letters, spaces, periods, apostrophes, and hyphens.';
   }
 
   if (!email) {
@@ -81,9 +81,9 @@ export function validateRegisterForm(
   if (!values.password) {
     errors.password = 'Password is required.';
   } else if (values.password.length < 8) {
-    errors.password = 'Password must be at least 8 characters.';
+    errors.password = 'Password must be at least 8 characters long.';
   } else if (values.password.length > 72) {
-    errors.password = 'Password must be at most 72 characters.';
+    errors.password = 'Password must be at most 72 characters long.';
   } else if (/\s/.test(values.password)) {
     errors.password = 'Password must not contain spaces.';
   } else if (!/[A-Z]/.test(values.password)) {

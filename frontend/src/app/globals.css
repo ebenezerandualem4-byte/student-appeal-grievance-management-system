@@ -216,6 +216,54 @@ input {
   color: var(--status-danger-fg);
 }
 
+.auth-panel .auth-field > label.text-slate-700 {
+  color: #334155;
+}
+
+.auth-panel .auth-field input.auth-control,
+.auth-panel .auth-field select.auth-control {
+  color: #10243b;
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  border-radius: 0;
+  font-family: inherit;
+}
+
+.auth-panel .auth-field input.auth-control:focus:not([aria-invalid='true']),
+.auth-panel .auth-field select.auth-control:focus:not([aria-invalid='true']) {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 4px rgb(59 130 246 / 14%);
+}
+
+.auth-panel .auth-submit {
+  background-color: #2563eb;
+  color: #ffffff;
+  border-radius: 0;
+  font-family: inherit;
+  letter-spacing: -0.025em;
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.auth-panel .auth-field button[aria-label='Show password'],
+.auth-panel .auth-field button[aria-label='Hide password'],
+.auth-panel [role='alert'],
+.auth-panel [role='alert'] button {
+  border-radius: 0;
+}
+
+.auth-panel .auth-submit:hover:not(:disabled) {
+  background-color: #1d4ed8;
+  box-shadow: 0 10px 24px -10px rgb(37 99 235 / 70%);
+  transform: translateY(-1px);
+}
+
+.auth-panel .auth-submit:active:not(:disabled) {
+  transform: translateY(0);
+}
+
 :root[data-theme='dark'] .sagms-alert-info {
   border-color: #155e75;
   background: #082f49;
@@ -267,6 +315,14 @@ input {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .auth-panel .auth-submit {
+    transition: none;
+  }
+
+  .auth-panel .auth-submit:hover:not(:disabled) {
+    transform: none;
   }
 }
 

@@ -18,6 +18,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const showSidebar = Boolean(isAuthenticated && user && !isAuthPage);
   const sidebarOffset = showSidebar ? (isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64') : '';
 
+  if (isAuthPage) {
+    return (
+      <div className="min-h-screen bg-[#f1f5f9]">
+        <main className="min-h-screen">{children}</main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-page">
       <a href="#main-content" className="sr-only z-[100] rounded-lg bg-surface px-4 py-3 text-slate-900 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus-visible:outline-2 focus-visible:outline-brand-600">
