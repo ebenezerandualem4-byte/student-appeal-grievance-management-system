@@ -190,7 +190,7 @@ export default function RegisterPage() {
               error={fieldErrors.studentIdNumber}
               disabled={isSubmitting}
               containerClassName="auth-field"
-              className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
+              className="auth-control shadow-none focus:border-blue-500 focus:ring-blue-100"
             />
 
             <Input
@@ -204,7 +204,7 @@ export default function RegisterPage() {
               error={fieldErrors.fullName}
               disabled={isSubmitting}
               containerClassName="auth-field"
-              className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
+              className="auth-control shadow-none focus:border-blue-500 focus:ring-blue-100"
             />
           </div>
 
@@ -220,7 +220,7 @@ export default function RegisterPage() {
             error={fieldErrors.email}
             disabled={isSubmitting}
             containerClassName="auth-field"
-            className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
+            className="auth-control shadow-none focus:border-blue-500 focus:ring-blue-100"
           />
 
           {departmentLoadError && (
@@ -266,7 +266,7 @@ export default function RegisterPage() {
             onChange={handleFieldChange('departmentId')}
             error={fieldErrors.departmentId}
             containerClassName="auth-field"
-            className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
+            className="auth-control shadow-none focus:border-blue-500 focus:ring-blue-100"
             disabled={
               isSubmitting ||
               isLoadingDepartments ||
@@ -289,7 +289,7 @@ export default function RegisterPage() {
               error={fieldErrors.password}
               disabled={isSubmitting}
               containerClassName="auth-field"
-              className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
+              className="auth-control shadow-none focus:border-blue-500 focus:ring-blue-100"
             />
 
             <Input
@@ -304,7 +304,7 @@ export default function RegisterPage() {
               error={fieldErrors.confirmPassword}
               disabled={isSubmitting}
               containerClassName="auth-field"
-              className="auth-control rounded-lg shadow-none focus:border-blue-500 focus:ring-blue-100"
+              className="auth-control shadow-none focus:border-blue-500 focus:ring-blue-100"
             />
           </div>
 

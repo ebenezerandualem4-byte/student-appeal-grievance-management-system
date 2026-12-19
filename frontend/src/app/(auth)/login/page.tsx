@@ -125,7 +125,7 @@ function LoginFormContent() {
           error={fieldErrors.email}
           disabled={isSubmitting}
           containerClassName="auth-field"
-          className="auth-control h-12 rounded-lg px-4 shadow-none focus:border-blue-500 focus:ring-blue-100"
+          className="auth-control h-12 px-4 shadow-none focus:border-blue-500 focus:ring-blue-100"
         />
 
         <Input
@@ -140,7 +140,7 @@ function LoginFormContent() {
           error={fieldErrors.password}
           disabled={isSubmitting}
           containerClassName="auth-field"
-          className="auth-control h-12 rounded-lg px-4 shadow-none focus:border-blue-500 focus:ring-blue-100"
+          className="auth-control h-12 px-4 shadow-none focus:border-blue-500 focus:ring-blue-100"
         />
 
         <Button
