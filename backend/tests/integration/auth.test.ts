@@ -268,6 +268,64 @@ describe('Auth & Registration (Issue 04)', () => {
     expectSanitizedInternalServerError(response, internalError);
   });
 
+  it('sanitizes unexpected registration errors without setting authentication cookies', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; JWT_SECRET=private-token';
+    const { authService } = await import('../../src/services/auth.service');
+    const registerSpy = vi
+      .spyOn(authService, 'registerStudent')
+      .mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(app).post('/api/v1/auth/register').send(validStudent);
+
+    expect(registerSpy).toHaveBeenCalledOnce();
+    expect(registerSpy).toHaveBeenCalledWith(validStudent);
+    expectSanitizedInternalServerError(response, internalError);
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(mockUsers).toHaveLength(0);
+    registerSpy.mockRestore();
+  });
+
+  it('clears authentication cookies when the refresh service fails unexpectedly', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; JWT_SECRET=private-token';
+    const refreshToken = 'refresh-token-for-service-error';
+    const { authService } = await import('../../src/services/auth.service');
+    const refreshSpy = vi
+      .spyOn(authService, 'refresh')
+      .mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', [`refreshToken=${refreshToken}`]);
+
+    expect(refreshSpy).toHaveBeenCalledOnce();
+    expect(refreshSpy).toHaveBeenCalledWith(refreshToken);
+    expectSanitizedInternalServerError(response, internalError);
+    expectAuthCookiesCleared(response.headers['set-cookie'] as unknown as string[]);
+    refreshSpy.mockRestore();
+  });
+
+  it('sanitizes unexpected /auth/me service errors without changing authentication cookies', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; JWT_SECRET=private-token';
+    const registration = await request(app).post('/api/v1/auth/register').send(validStudent);
+    const cookies = registration.headers['set-cookie'] as unknown as string[];
+    const userId = mockUsers[0]!.id;
+    const { authService } = await import('../../src/services/auth.service');
+    const getMeSpy = vi
+      .spyOn(authService, 'getMe')
+      .mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(app).get('/api/v1/auth/me').set('Cookie', cookies);
+
+    expect(getMeSpy).toHaveBeenCalledOnce();
+    expect(getMeSpy).toHaveBeenCalledWith(userId);
+    expectSanitizedInternalServerError(response, internalError);
+    expect(response.headers['set-cookie']).toBeUndefined();
+    getMeSpy.mockRestore();
+  });
+
   it('accesses /auth/me with valid cookie, refreshes session, and clears cookies on logout', async () => {
     const regRes = await request(app).post('/api/v1/auth/register').send(validStudent);
     const cookies = regRes.headers['set-cookie'] as unknown as string[];
