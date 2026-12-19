@@ -160,6 +160,35 @@ describe('escalateCase', () => {
     });
   });
 
+  it('propagates notification failure so the transaction cannot return a successful escalation', async () => {
+    const notificationError = new Error('Notification insert failed');
+    txMock.case.findUnique.mockResolvedValue(
+      baseCase({
+        currentStatus: CaseStatus.DEPARTMENT_REVIEW,
+        decisions: [{ id: 'decision-1', outcome: DecisionOutcome.UNRESOLVED_ESCALATE }],
+      }),
+    );
+    txMock.case.updateMany.mockResolvedValue({ count: 1 });
+    txMock.caseEscalation.create.mockResolvedValue({
+      id: 'escalation-1',
+      fromLevel: AuthorityLevel.DEPARTMENT,
+      toLevel: AuthorityLevel.COLLEGE,
+      reason: 'Needs College review',
+      escalationDate: new Date('2026-12-16T11:00:00.000Z'),
+    });
+    txMock.notification.create.mockRejectedValue(notificationError);
+
+    await expect(
+      escalateCase(departmentActor, caseId, 'Needs College review'),
+    ).rejects.toBe(notificationError);
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(txMock.case.updateMany).toHaveBeenCalledTimes(1);
+    expect(txMock.caseEscalation.create).toHaveBeenCalledTimes(1);
+    expect(txMock.caseHistory.create).toHaveBeenCalledTimes(1);
+    expect(txMock.notification.create).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects a Department escalation on a case already beyond the Department', async () => {
     txMock.case.findUnique.mockResolvedValue(
       baseCase({

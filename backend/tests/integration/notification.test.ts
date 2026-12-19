@@ -3,6 +3,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import type { Express } from 'express';
 import { AccountStatus, RoleName } from '@prisma/client';
+import { expectSanitizedInternalServerError } from '../helpers/expect-sanitized-internal-server-error';
 
 const mocks = vi.hoisted(() => ({
   findById: vi.fn(),
@@ -151,5 +152,28 @@ describe('Notification center API', () => {
 
     expect(response.status).toBe(404);
     expect(mocks.markAsRead).toHaveBeenCalledWith('student-a', 'notification-b');
+  });
+
+  it('sanitizes unexpected errors from list, unread-count, and mark-read services', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; API_KEY=private-token';
+
+    mocks.listByUser.mockRejectedValueOnce(new Error(internalError));
+    const listResponse = await request(app)
+      .get('/api/v1/notifications')
+      .set('Cookie', cookieFor('student-a'));
+    expectSanitizedInternalServerError(listResponse, internalError);
+
+    mocks.countUnread.mockRejectedValueOnce(new Error(internalError));
+    const unreadCountResponse = await request(app)
+      .get('/api/v1/notifications/unread-count')
+      .set('Cookie', cookieFor('student-a'));
+    expectSanitizedInternalServerError(unreadCountResponse, internalError);
+
+    mocks.markAsRead.mockRejectedValueOnce(new Error(internalError));
+    const markAsReadResponse = await request(app)
+      .patch('/api/v1/notifications/notification-1/read')
+      .set('Cookie', cookieFor('student-a'));
+    expectSanitizedInternalServerError(markAsReadResponse, internalError);
   });
 });

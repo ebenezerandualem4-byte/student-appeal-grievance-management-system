@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { AccountStatus, CaseStage, CaseStatus, RoleName } from '@prisma/client';
 import type { Express } from 'express';
+import { expectSanitizedInternalServerError } from '../helpers/expect-sanitized-internal-server-error';
 
 const { findByIdMock, createReportMock, forwardToDepartmentMock, listInvestigationReportsMock } =
   vi.hoisted(() => ({
@@ -245,6 +246,16 @@ describe('POST /api/v1/cases/:id/investigation-reports', () => {
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('INVALID_STATE_TRANSITION');
   });
+
+  it('sanitizes unexpected investigation-report service errors', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; API_KEY=private-token';
+    createReportMock.mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(app).post(url).set('Cookie', cookieFor(iacUserId)).send(body);
+
+    expectSanitizedInternalServerError(response, internalError);
+  });
 });
 
 describe('POST /api/v1/cases/:id/forward-to-department', () => {
@@ -307,6 +318,16 @@ describe('POST /api/v1/cases/:id/forward-to-department', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('INVALID_STATE_TRANSITION');
+  });
+
+  it('sanitizes unexpected forwarding service errors', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; API_KEY=private-token';
+    forwardToDepartmentMock.mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(app).post(url).set('Cookie', cookieFor(iacUserId));
+
+    expectSanitizedInternalServerError(response, internalError);
   });
 });
 
@@ -403,5 +424,15 @@ describe('GET /api/v1/cases/:id/investigation-reports', () => {
 
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('sanitizes unexpected investigation-report listing errors', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; API_KEY=private-token';
+    listInvestigationReportsMock.mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(app).get(url).set('Cookie', cookieFor(iacUserId));
+
+    expectSanitizedInternalServerError(response, internalError);
   });
 });

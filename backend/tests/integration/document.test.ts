@@ -3,6 +3,7 @@ import express, { Express } from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AccountStatus, CaseStage, CaseStatus, DocumentType, RoleName } from '@prisma/client';
+import { expectSanitizedInternalServerError } from '../helpers/expect-sanitized-internal-server-error';
 
 const PDF_BYTES = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n');
 
@@ -512,6 +513,25 @@ describe('Evidence Upload & Secure Download (Issue 08 - Phase 4.2)', () => {
     expect(downloadRes.body.data).not.toHaveProperty('storagePath');
     expect(mockStorageCreateSignedUrl).toHaveBeenCalledTimes(1);
   });
+
+  it('sanitizes an unexpected evidence-storage upload error', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; STORAGE_KEY=private-token';
+    const { documentService } = await import('../../src/services/document.service');
+    const uploadSpy = vi
+      .spyOn(documentService, 'uploadStudentEvidence')
+      .mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(testApp)
+      .post('/api/v1/cases/case-1/documents')
+      .set('Cookie', ['accessToken=student-1-token'])
+      .attach('file', PDF_BYTES, { filename: 'evidence.pdf', contentType: 'application/pdf' });
+
+    expect(uploadSpy).toHaveBeenCalledOnce();
+    expectSanitizedInternalServerError(response, internalError);
+    uploadSpy.mockRestore();
+    expect(mockDocuments).toHaveLength(0);
+  });
 });
 
 describe('Staff & Role-Scoped Document Download Authorization (Issue 08 - Phase 4.5.2)', () => {
@@ -615,6 +635,23 @@ describe('Staff & Role-Scoped Document Download Authorization (Issue 08 - Phase 
       expect(res.body.data).not.toHaveProperty('storagePath');
       expect(mockStorageCreateSignedUrl).toHaveBeenCalledTimes(1);
       expect(mockStorageCreateSignedUrl).toHaveBeenCalledWith(storagePath, 60);
+    });
+
+    it('sanitizes an unexpected signed-download URL error', async () => {
+      const internalError =
+        'postgres://private-user:db-password@internal/db; STORAGE_KEY=private-token';
+      const { documentService } = await import('../../src/services/document.service');
+      const downloadSpy = vi
+        .spyOn(documentService, 'getSignedDownloadUrl')
+        .mockRejectedValueOnce(new Error(internalError));
+
+      const response = await request(testApp)
+        .get('/api/v1/documents/doc-iac-evidence/download')
+        .set('Cookie', ['accessToken=iac-token']);
+
+      expectSanitizedInternalServerError(response, internalError);
+      expect(downloadSpy).toHaveBeenCalledOnce();
+      downloadSpy.mockRestore();
     });
   });
 

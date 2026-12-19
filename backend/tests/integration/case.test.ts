@@ -3,6 +3,7 @@ import express, { Express } from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { AccountStatus, CaseStage, CaseStatus, RoleName } from '@prisma/client';
+import { expectSanitizedInternalServerError } from '../helpers/expect-sanitized-internal-server-error';
 
 interface MockCaseRecord {
   id: string;
@@ -88,6 +89,7 @@ let mockCases: MockCaseRecord[] = [];
 let mockHistories: MockHistoryRecord[] = [];
 let mockNotifications: MockNotificationRecord[] = [];
 let failNotificationCreate = false;
+let failTransactionWith: Error | null = null;
 
 vi.mock('../../src/config/prisma', () => {
   const txClient = {
@@ -270,7 +272,10 @@ vi.mock('../../src/config/prisma', () => {
           },
         ),
       },
-      $transaction: vi.fn(async (cb: (tx: typeof txClient) => Promise<unknown>) => cb(txClient)),
+      $transaction: vi.fn(async (cb: (tx: typeof txClient) => Promise<unknown>) => {
+        if (failTransactionWith) throw failTransactionWith;
+        return cb(txClient);
+      }),
     },
   };
 });
@@ -319,6 +324,7 @@ beforeEach(() => {
   mockHistories = [];
   mockNotifications = [];
   failNotificationCreate = false;
+  failTransactionWith = null;
   vi.clearAllMocks();
 });
 
@@ -505,6 +511,23 @@ describe('POST /api/v1/cases (Issue 08 - Case Submission)', () => {
     expect(mockNotifications).toHaveLength(0);
     expect(consoleSpy).toHaveBeenCalled();
     consoleSpy.mockRestore();
+  });
+
+  it('returns a sanitized error when the submission transaction fails without recording partial data', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; JWT_SECRET=private-token';
+    failTransactionWith = new Error(internalError);
+
+    const response = await request(testApp)
+      .post('/api/v1/cases')
+      .set('Cookie', ['accessToken=valid-student-token'])
+      .set('Idempotency-Key', validIdempotencyKey)
+      .send(validPayload);
+
+    expectSanitizedInternalServerError(response, internalError);
+    expect(mockCases).toHaveLength(0);
+    expect(mockHistories).toHaveLength(0);
+    expect(mockNotifications).toHaveLength(0);
   });
 
   it('replays identical sequential request with 200 without creating duplicate Case, CaseHistory, or Notification', async () => {

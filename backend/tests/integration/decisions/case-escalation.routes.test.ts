@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { AuthorityLevel, CaseStage, CaseStatus, RoleName } from '@prisma/client';
+import { expectSanitizedInternalServerError } from '../../helpers/expect-sanitized-internal-server-error';
 import {
   activeAvpUser,
   activeCollegeUser,
@@ -171,5 +172,19 @@ describe('POST /api/v1/cases/:id/escalate', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
     expect(routeMocks.escalateCase).not.toHaveBeenCalled();
+  });
+
+  it('sanitizes an unexpected escalation service error', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; JWT_SECRET=private-token';
+    routeMocks.escalateCase.mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(getTestApp())
+      .post(url)
+      .set('Cookie', cookieFor(departmentUserId))
+      .send({ reason: 'Needs further review.' });
+
+    expectSanitizedInternalServerError(response, internalError);
+    expect(routeMocks.escalateCase).toHaveBeenCalledOnce();
   });
 });

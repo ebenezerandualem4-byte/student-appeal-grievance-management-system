@@ -182,6 +182,27 @@ describe('recordDecision', () => {
     });
   });
 
+  it('propagates notification failure so the transaction cannot return a successful decision', async () => {
+    const notificationError = new Error('Notification insert failed');
+    txMock.case.findUnique.mockResolvedValue(baseCase());
+    txMock.case.updateMany.mockResolvedValue({ count: 1 });
+    txMock.decision.create.mockResolvedValue(decisionRecord);
+    txMock.notification.create.mockRejectedValue(notificationError);
+
+    await expect(
+      recordDecision(departmentActor, caseId, {
+        outcome: DecisionOutcome.RESOLVED,
+        description: 'Reviewed.',
+      }),
+    ).rejects.toBe(notificationError);
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(txMock.case.updateMany).toHaveBeenCalledTimes(1);
+    expect(txMock.decision.create).toHaveBeenCalledTimes(1);
+    expect(txMock.caseHistory.create).toHaveBeenCalledTimes(1);
+    expect(txMock.notification.create).toHaveBeenCalledTimes(1);
+  });
+
   describe.each(upperAuthorities)('$label', (fixture) => {
     it(`records the ${fixture.label} decision at the correct authority level`, async () => {
       const record = {
