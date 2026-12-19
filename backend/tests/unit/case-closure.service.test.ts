@@ -135,6 +135,25 @@ describe('closeCase', () => {
     });
   });
 
+  it('propagates notification failure so the transaction cannot return a successful closure', async () => {
+    const notificationError = new Error('Notification insert failed');
+    txMock.case.findUnique.mockResolvedValue(
+      baseCase({
+        currentStatus: CaseStatus.DEPARTMENT_REVIEW,
+        decisions: [{ id: 'decision-1', outcome: DecisionOutcome.RESOLVED }],
+      }),
+    );
+    txMock.case.updateMany.mockResolvedValue({ count: 1 });
+    txMock.notification.create.mockRejectedValue(notificationError);
+
+    await expect(closeCase(departmentActor, caseId)).rejects.toBe(notificationError);
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(txMock.case.updateMany).toHaveBeenCalledTimes(1);
+    expect(txMock.caseHistory.create).toHaveBeenCalledTimes(1);
+    expect(txMock.notification.create).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects when the guarded transition does not affect the case', async () => {
     txMock.case.findUnique.mockResolvedValue(
       baseCase({
