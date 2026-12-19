@@ -2,7 +2,7 @@ import type { LoginPayload, RegisterStudentPayload } from '@/types/auth';
 
 export type FieldErrors<T extends string> = Partial<Record<T, string>>;
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 const DBU_EMAIL_DOMAIN = '@dbu.edu.et';
 
 export function validateLoginForm(
