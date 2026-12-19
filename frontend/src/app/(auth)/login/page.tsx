@@ -150,7 +150,7 @@ function LoginFormContent() {
           fullWidth
           isLoading={isSubmitting}
           loadingText="Signing in..."
-          className="auth-submit mt-1 h-[52px] rounded-full text-xs font-bold uppercase tracking-[0.08em] shadow-[0_8px_18px_-8px_rgba(37,99,235,0.8)]"
+          className="auth-submit mt-1 h-[52px] text-xs font-bold uppercase tracking-tight shadow-[0_4px_10px_-4px_rgba(37,99,235,0.5)]"
         >
           Sign In <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>

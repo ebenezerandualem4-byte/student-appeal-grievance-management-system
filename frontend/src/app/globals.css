@@ -238,13 +238,20 @@ input {
 .auth-panel .auth-submit {
   background-color: #2563eb;
   color: #ffffff;
-  border-radius: 9999px;
+  border-radius: 0;
   font-family: inherit;
-  letter-spacing: 0.08em;
+  letter-spacing: -0.025em;
   transition:
     background-color 160ms ease,
     box-shadow 160ms ease,
     transform 160ms ease;
+}
+
+.auth-panel .auth-field button[aria-label='Show password'],
+.auth-panel .auth-field button[aria-label='Hide password'],
+.auth-panel [role='alert'],
+.auth-panel [role='alert'] button {
+  border-radius: 0;
 }
 
 .auth-panel .auth-submit:hover:not(:disabled) {
