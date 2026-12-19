@@ -81,7 +81,6 @@ export async function getStudentProfile() {
 
 export async function updateStudentProfile(payload: {
   fullName?: string;
-  departmentId?: string;
 }) {
   return apiClient<StudentProfile>('/users/profile', {
     method: 'PATCH',
