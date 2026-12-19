@@ -18,6 +18,8 @@ export function validateLoginForm(
 
   if (!values.password) {
     errors.password = 'Password is required.';
+  } else if (values.password.length > 72) {
+    errors.password = 'Password must be at most 72 characters.';
   }
 
   return errors;

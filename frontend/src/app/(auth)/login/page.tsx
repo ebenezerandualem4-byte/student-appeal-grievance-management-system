@@ -134,6 +134,7 @@ function LoginFormContent() {
           type="password"
           autoComplete="current-password"
           placeholder="Enter your password"
+          maxLength={72}
           required
           value={values.password}
           onChange={handleChange('password')}
