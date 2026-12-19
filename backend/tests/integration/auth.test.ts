@@ -3,6 +3,7 @@ import request from 'supertest';
 import type { Express } from 'express';
 import { AccountStatus, RoleName } from '@prisma/client';
 import jwt from 'jsonwebtoken';
+import { expectSanitizedInternalServerError } from '../helpers/expect-sanitized-internal-server-error';
 
 // In-memory mock store for Prisma User / Role / Department
 interface MockUserRecord {
@@ -248,6 +249,23 @@ describe('Auth & Registration (Issue 04)', () => {
     expect(unknownEmail.status).toBe(401);
     expect(wrongPassword.body.error.message).toBe('Invalid email or password');
     expect(unknownEmail.body.error.message).toBe('Invalid email or password');
+  });
+
+  it('sanitizes unexpected login service errors', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; JWT_SECRET=private-token';
+    const { authService } = await import('../../src/services/auth.service');
+    const loginSpy = vi
+      .spyOn(authService, 'login')
+      .mockRejectedValueOnce(new Error(internalError));
+
+    const response = await request(app).post('/api/v1/auth/login').send({
+      email: validStudent.email,
+      password: validStudent.password,
+    });
+
+    loginSpy.mockRestore();
+    expectSanitizedInternalServerError(response, internalError);
   });
 
   it('accesses /auth/me with valid cookie, refreshes session, and clears cookies on logout', async () => {

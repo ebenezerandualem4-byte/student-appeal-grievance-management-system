@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { AccountStatus, CaseStatus, RoleName } from '@prisma/client';
 import type { Express } from 'express';
+import { expectSanitizedInternalServerError } from '../helpers/expect-sanitized-internal-server-error';
 
 const mocks = vi.hoisted(() => ({
   findById: vi.fn(),
@@ -136,5 +137,22 @@ describe('GET /api/v1/reports', () => {
         limit: 5,
       },
     );
+  });
+
+  it('sanitizes unexpected summary and case-list report service errors', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; REPORT_KEY=private-token';
+
+    mocks.getSummary.mockRejectedValueOnce(new Error(internalError));
+    const summaryResponse = await request(app)
+      .get('/api/v1/reports/summary')
+      .set('Cookie', cookieFor());
+    expectSanitizedInternalServerError(summaryResponse, internalError);
+
+    mocks.listCases.mockRejectedValueOnce(new Error(internalError));
+    const casesResponse = await request(app)
+      .get('/api/v1/reports/cases')
+      .set('Cookie', cookieFor());
+    expectSanitizedInternalServerError(casesResponse, internalError);
   });
 });

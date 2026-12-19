@@ -13,6 +13,7 @@ import {
   configureTestEnvironment,
   cookieFor,
 } from '../helpers/decision-route-fixtures';
+import { expectSanitizedInternalServerError } from '../helpers/expect-sanitized-internal-server-error';
 
 const routeMocks = vi.hoisted(() => ({
   findById: vi.fn(),
@@ -215,5 +216,40 @@ describe('Court referral routes', () => {
 
       expect(denied.status).toBe(403);
     }
+  });
+
+  it('sanitizes unexpected failures from court referral, outcome, status, and document services', async () => {
+    const internalError =
+      'postgres://private-user:db-password@internal/db; COURT_API_KEY=private-token';
+
+    routeMocks.referCaseToCourt.mockRejectedValueOnce(new Error(internalError));
+    const referralResponse = await request(app)
+      .post(`/api/v1/cases/${caseId}/court-referral`)
+      .set('Cookie', cookieFor(activePresidentUser.id))
+      .send({ referralDetails: 'Referred to Zonal Court.' });
+    expectSanitizedInternalServerError(referralResponse, internalError);
+
+    routeMocks.recordCourtOutcome.mockRejectedValueOnce(new Error(internalError));
+    const outcomeResponse = await request(app)
+      .patch(`/api/v1/cases/${caseId}/court-outcome`)
+      .set('Cookie', cookieFor(activePresidentUser.id))
+      .send({ courtOutcome: 'Appeal upheld by Court.' });
+    expectSanitizedInternalServerError(outcomeResponse, internalError);
+
+    routeMocks.getCourtReferral.mockRejectedValueOnce(new Error(internalError));
+    const statusResponse = await request(app)
+      .get(`/api/v1/cases/${caseId}/court-referral`)
+      .set('Cookie', cookieFor(activePresidentUser.id));
+    expectSanitizedInternalServerError(statusResponse, internalError);
+
+    routeMocks.uploadCourtDocument.mockRejectedValueOnce(new Error(internalError));
+    const documentResponse = await request(app)
+      .post(`/api/v1/cases/${caseId}/court-documents`)
+      .set('Cookie', cookieFor(activePresidentUser.id))
+      .attach('file', Buffer.from('%PDF-1.4\n'), {
+        filename: 'ruling.pdf',
+        contentType: 'application/pdf',
+      });
+    expectSanitizedInternalServerError(documentResponse, internalError);
   });
 });
