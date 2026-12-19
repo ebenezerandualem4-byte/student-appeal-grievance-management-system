@@ -116,6 +116,7 @@ vi.mock('../../src/config/prisma', () => ({
     case: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
         state.caseRecord?.id === where.id ? state.caseRecord : null,
+      ),
     },
     document: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
