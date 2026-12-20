@@ -402,12 +402,20 @@ export default function ReportsPage() {
                     id="report-start-date"
                     type="date"
                     value={draftFilters.startDate ?? ''}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const startDate = event.target.value;
+
                       setDraftFilters((current) => ({
                         ...current,
-                        startDate: event.target.value || undefined,
-                      }))
-                    }
+                        startDate: startDate || undefined,
+                        endDate:
+                          current.endDate &&
+                          startDate &&
+                          current.endDate < startDate
+                            ? undefined
+                            : current.endDate,
+                      }));
+                    }}
                     className="h-12 rounded-xl border border-slate-300 bg-surface px-3 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100"
                   />
                 </div>
