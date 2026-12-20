@@ -62,6 +62,7 @@ export function ReferenceCatalog({
   const [error, setError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [actionItem, setActionItem] =
@@ -72,6 +73,10 @@ export function ReferenceCatalog({
   const [formIsActive, setFormIsActive] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Shows an in-app confirmation before changing active status.
+  const [showStatusConfirmation, setShowStatusConfirmation] =
+    useState(false);
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
 
@@ -122,9 +127,11 @@ export function ReferenceCatalog({
     setFormDescription('');
     setFormIsActive(true);
     setActionError(null);
+    setShowStatusConfirmation(false);
   };
 
   const openCreate = () => {
+    setSuccessMessage(null);
     resetForm();
     setIsCreateOpen(true);
   };
@@ -137,11 +144,13 @@ export function ReferenceCatalog({
   };
 
   const openEdit = (item: ReferenceCatalogItem) => {
+    setSuccessMessage(null);
     setActionItem(item);
     setFormName(item.name);
     setFormDescription(item.description ?? '');
     setFormIsActive(item.isActive ?? true);
     setActionError(null);
+    setShowStatusConfirmation(false);
   };
 
   const closeEdit = () => {
@@ -182,6 +191,9 @@ export function ReferenceCatalog({
 
       setIsCreateOpen(false);
       resetForm();
+      setSuccessMessage(
+        `${managementLabel ?? title} created successfully.`,
+      );
       setLoadAttempt((attempt) => attempt + 1);
     } catch (createError) {
       setActionError(
@@ -195,7 +207,7 @@ export function ReferenceCatalog({
     }
   };
 
-  const submitEdit = async () => {
+  const submitEdit = async (confirmedStatusChange = false) => {
     if (!actionItem) return;
 
     setActionError(null);
@@ -209,6 +221,16 @@ export function ReferenceCatalog({
 
     if (editableName && !validateName()) return;
 
+    const statusChanged =
+      (actionItem.isActive ?? true) !== formIsActive;
+
+    // Ask for confirmation inside the application before submitting.
+    if (statusChanged && !confirmedStatusChange) {
+      setShowStatusConfirmation(true);
+      return;
+    }
+
+    setShowStatusConfirmation(false);
     setIsSubmitting(true);
 
     try {
@@ -220,6 +242,9 @@ export function ReferenceCatalog({
 
       setActionItem(null);
       resetForm();
+      setSuccessMessage(
+        `${managementLabel ?? title} updated successfully.`,
+      );
       setLoadAttempt((attempt) => attempt + 1);
     } catch (editError) {
       setActionError(
@@ -248,6 +273,17 @@ export function ReferenceCatalog({
       description={description}
       maxWidth="2xl"
     >
+      {successMessage && (
+        <Alert
+          variant="success"
+          title="Action completed successfully"
+          onDismiss={() => setSuccessMessage(null)}
+          className="mb-4"
+        >
+          {successMessage}
+        </Alert>
+      )}
+
       {isLoading ? (
         <div
           className="rounded-xl border border-slate-200 bg-surface p-8 text-center text-sm text-slate-600"
@@ -270,12 +306,6 @@ export function ReferenceCatalog({
             </Button>
           </div>
         </Alert>
-      ) : items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-surface p-8 text-center">
-          <p className="font-semibold text-slate-800">
-            No {title.toLowerCase()} records found.
-          </p>
-        </div>
       ) : (
         <section aria-label={title}>
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -313,7 +343,18 @@ export function ReferenceCatalog({
             {title.toLowerCase()}
           </p>
 
-          {filteredItems.length === 0 ? (
+          {items.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-surface p-8 text-center">
+              <p className="font-semibold text-slate-800">
+                No {title.toLowerCase()} records found.
+              </p>
+              {createItem && (
+                <p className="mt-2 text-sm text-slate-600">
+                  You can create the first {managementLabel ?? title}.
+                </p>
+              )}
+            </div>
+          ) : filteredItems.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-surface p-8 text-center">
               <p className="font-semibold text-slate-800">
                 No matching {title.toLowerCase()} found.
@@ -464,6 +505,46 @@ export function ReferenceCatalog({
           </Alert>
         )}
 
+        {showStatusConfirmation && (
+          <Alert
+            variant="warning"
+            title="Confirm status change"
+            className="mb-4"
+          >
+            <div className="space-y-3">
+              <p>
+                Are you sure you want to{' '}
+                {formIsActive ? 'activate' : 'deactivate'} this{' '}
+                {managementLabel ?? title}?
+              </p>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void submitEdit(true)}
+                  isLoading={isSubmitting}
+                >
+                  Confirm change
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setFormIsActive(actionItem?.isActive ?? true);
+                    setShowStatusConfirmation(false);
+                  }}
+                  disabled={isSubmitting}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </Alert>
+        )}
+
         <div className="grid gap-4">
           {editableName && (
             <Input
@@ -484,9 +565,10 @@ export function ReferenceCatalog({
             <input
               type="checkbox"
               checked={formIsActive}
-              onChange={(event) =>
-                setFormIsActive(event.target.checked)
-              }
+              onChange={(event) => {
+                setFormIsActive(event.target.checked);
+                setShowStatusConfirmation(false);
+              }}
               className="h-4 w-4 rounded border-slate-300"
             />
             Active

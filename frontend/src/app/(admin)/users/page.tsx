@@ -45,6 +45,11 @@ import type { RoleName } from '@/types/auth';
 
 type DialogMode = 'create' | 'edit' | 'role' | null;
 
+interface PendingStatusChange {
+  user: AdminUser;
+  status: AccountStatus;
+}
+
 const STATUS_OPTIONS: AccountStatus[] = [
   'ACTIVE',
   'INACTIVE',
@@ -53,6 +58,26 @@ const STATUS_OPTIONS: AccountStatus[] = [
 
 const formatRole = (role: string) =>
   role.replaceAll('_', ' ');
+
+const getStatusAction = (status: AccountStatus) => {
+  const actions: Record<AccountStatus, string> = {
+    ACTIVE: 'activate',
+    INACTIVE: 'deactivate',
+    SUSPENDED: 'suspend',
+  };
+
+  return actions[status];
+};
+
+const getStatusPastTense = (status: AccountStatus) => {
+  const actions: Record<AccountStatus, string> = {
+    ACTIVE: 'activated',
+    INACTIVE: 'deactivated',
+    SUSPENDED: 'suspended',
+  };
+
+  return actions[status];
+};
 
 export default function UserManagementPage() {
   const router = useRouter();
@@ -67,9 +92,14 @@ export default function UserManagementPage() {
 
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+
+  const [pendingStatusChange, setPendingStatusChange] =
+    useState<PendingStatusChange | null>(null);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -166,6 +196,7 @@ export default function UserManagementPage() {
   };
 
   const openCreateDialog = () => {
+    setSuccessMessage(null);
     resetForm();
 
     const firstStaffRole = roles.find(
@@ -177,6 +208,7 @@ export default function UserManagementPage() {
   };
 
   const openEditDialog = (item: AdminUser) => {
+    setSuccessMessage(null);
     resetForm();
 
     setSelectedUser(item);
@@ -189,6 +221,7 @@ export default function UserManagementPage() {
   };
 
   const openRoleDialog = (item: AdminUser) => {
+    setSuccessMessage(null);
     resetForm();
 
     setSelectedUser(item);
@@ -200,6 +233,7 @@ export default function UserManagementPage() {
 
   const submitCreate = async () => {
     setFormError(null);
+    setSuccessMessage(null);
 
     if (fullName.trim().length < 3) {
       setFormError('Full name must be at least 3 characters.');
@@ -238,6 +272,10 @@ export default function UserManagementPage() {
         studentIdNumber: studentIdNumber.trim() || null,
       });
 
+      setSuccessMessage(
+        'The new staff account has been created successfully.',
+      );
+
       setDialogMode(null);
       resetForm();
       await loadUsers();
@@ -257,6 +295,7 @@ export default function UserManagementPage() {
     if (!selectedUser) return;
 
     setFormError(null);
+    setSuccessMessage(null);
 
     if (fullName.trim().length < 3) {
       setFormError('Full name must be at least 3 characters.');
@@ -277,6 +316,10 @@ export default function UserManagementPage() {
         departmentId: departmentId || null,
         studentIdNumber: studentIdNumber.trim() || null,
       });
+
+      setSuccessMessage(
+        'User details have been updated successfully.',
+      );
 
       setDialogMode(null);
       resetForm();
@@ -307,6 +350,7 @@ export default function UserManagementPage() {
     }
 
     setFormError(null);
+    setSuccessMessage(null);
     setIsSubmitting(true);
 
     try {
@@ -314,6 +358,10 @@ export default function UserManagementPage() {
         role: selectedRole as RoleName,
         departmentId: departmentId || null,
       });
+
+      setSuccessMessage(
+        'The user role has been changed successfully.',
+      );
 
       setDialogMode(null);
       resetForm();
@@ -330,34 +378,61 @@ export default function UserManagementPage() {
     }
   };
 
-
-  const changeStatus = async (
+  const changeStatus = (
     item: AdminUser,
     status: AccountStatus,
   ) => {
-    const messages: Record<AccountStatus, string> = {
-      ACTIVE: `Are you sure you want to activate ${item.fullName}'s account?`,
-      INACTIVE: `Are you sure you want to deactivate ${item.fullName}'s account?`,
-      SUSPENDED: `Are you sure you want to suspend ${item.fullName}'s account?`,
-    };
-
-    const confirmed = window.confirm(messages[status]);
-
-    if (!confirmed) return;
+    if (item.accountStatus === status || isUpdatingStatus) return;
 
     setLoadError(null);
+    setSuccessMessage(null);
+
+    setPendingStatusChange({
+      user: item,
+      status,
+    });
+  };
+
+  const confirmStatusChange = async () => {
+    if (!pendingStatusChange || isUpdatingStatus) return;
+
+    const { user: targetUser, status } = pendingStatusChange;
+
+    setIsUpdatingStatus(true);
+    setLoadError(null);
+    setSuccessMessage(null);
 
     try {
-      await updateAdminUserStatus(item.id, status);
+      await updateAdminUserStatus(targetUser.id, status);
+
+      setPendingStatusChange(null);
+
+      setSuccessMessage(
+        `${targetUser.fullName}'s account has been ${getStatusPastTense(status)} successfully.`,
+      );
+
       await loadUsers();
     } catch (error) {
+      setPendingStatusChange(null);
+
       setLoadError(
         getUserFacingApiError(
           error,
           'Unable to update account status. The backend may have protected the last active administrator.',
         ),
       );
+
+      await loadUsers();
+    } finally {
+      setIsUpdatingStatus(false);
     }
+  };
+
+  const closeStatusConfirmation = () => {
+    if (isUpdatingStatus) return;
+
+    setPendingStatusChange(null);
+    void loadUsers();
   };
 
   const roleOptions = roles
@@ -444,6 +519,18 @@ export default function UserManagementPage() {
         </div>
       )}
 
+      {successMessage && (
+        <div className="mt-4">
+          <Alert
+            variant="success"
+            title="Action completed successfully"
+            onDismiss={() => setSuccessMessage(null)}
+          >
+            {successMessage}
+          </Alert>
+        </div>
+      )}
+
       <section
         className="mt-5"
         aria-label="User management results"
@@ -514,7 +601,7 @@ export default function UserManagementPage() {
                         aria-label={`Status for ${item.fullName}`}
                         value={item.accountStatus}
                         onChange={(event) =>
-                          void changeStatus(
+                          changeStatus(
                             item,
                             event.target.value as AccountStatus,
                           )
@@ -677,6 +764,49 @@ export default function UserManagementPage() {
             </>
           )}
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={pendingStatusChange !== null}
+        onClose={closeStatusConfirmation}
+        title="Confirm account status change"
+        description={
+          pendingStatusChange
+            ? `Are you sure you want to ${getStatusAction(
+                pendingStatusChange.status,
+              )} ${pendingStatusChange.user.fullName}'s account?`
+            : undefined
+        }
+        size="sm"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closeStatusConfirmation}
+              disabled={isUpdatingStatus}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              type="button"
+              onClick={confirmStatusChange}
+              isLoading={isUpdatingStatus}
+              disabled={isUpdatingStatus}
+            >
+              Confirm
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-600">
+          {pendingStatusChange?.status === 'ACTIVE'
+            ? 'This account will become active again.'
+            : pendingStatusChange?.status === 'INACTIVE'
+              ? 'This account will no longer be active.'
+              : 'This account will be suspended.'}
+        </p>
       </Modal>
     </PageContainer>
   );
